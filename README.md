@@ -22,7 +22,7 @@ It has been tried mostly on Android emulators. Real devices and other Android ve
 - **Every command changes the device.** `tap`, `swipe` and `key` act on whatever screen is showing, in any app, and press what you name, also a button called "Delete" or "Buy". `type` sends text to whatever field has focus. Each input is sent once and never resent.
 - Use an emulator, or a test device with test accounts. Do not run uidrive on a phone that holds your own accounts, payment methods or messages.
 - uidrive uses the device given with `-s`, else the one named in `ANDROID_SERIAL`, else the only ready device.
-- `type --via clipboard` overwrites the device clipboard and places a small helper program on the device for a moment. When the adb connection is lost in between, the text can stay on the clipboard.
+- `type --via clipboard` overwrites the device clipboard and places a small helper program on the device, which it then tries to remove. The helper can remain when its removal is not confirmed, and the text can stay on the clipboard, for example when the adb connection is lost in between; the command says so.
 - Automating an app that you do not own may break its terms of service. Read them first, and prefer your own builds and test environments.
 
 More in [docs/safety.md](docs/safety.md).

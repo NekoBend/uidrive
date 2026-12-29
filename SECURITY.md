@@ -19,7 +19,8 @@ uidrive is alpha software, and no version is tagged yet. Only the latest commit 
 Any way to make uidrive break a safety, network or privacy rule that its documentation states is a vulnerability. For example:
 
 - uidrive connects to an address other than the adb server, starts a program other than adb, or writes a file on this computer.
-- An input is sent more than once, or to a device other than the chosen one.
+- An input is sent more than once, or is addressed to a serial other than that of the chosen device.
+- On a pinned `Device` (`pin=True`, and always with `type --via clipboard`), an input goes to a device that was not proven to be the pinned one, except in the documented moments after a proof. Without a pin, each request is addressed by serial alone, so a device that takes over the serial receives the input: that is a [documented limit](docs/safety.md#what-is-sent), not a vulnerability.
 - `key` sends a key from its refused list ([safety](docs/safety.md#device-wide-keys-are-refused)).
 - `tap` with an element presses a point where, in the screen that it read, the topmost meaningful element is neither that element nor one inside it ([tapping](docs/commands.md#tapping)).
 - A text given to `type` appears in an output or an error, except where [the documentation](docs/commands.md#typing-text) says so.

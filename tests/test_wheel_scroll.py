@@ -317,7 +317,7 @@ def test_the_real_shape_with_a_defect_is_no_support(device, android, usage):
 @pytest.mark.parametrize(
     "usage",
     [
-        # Astra's shape: a disclaimer around the bracketed option
+        # A disclaimer around the bracketed option
         "The sources are:\n  mouse\n"
         "mouse scroll <x> <y> (unsupported: [--axis VSCROLL,<v>])\n",
         "The sources are:\n  mouse\n"
@@ -334,7 +334,7 @@ def test_a_line_that_says_it_is_unsupported_is_no_support(device, android, usage
 @pytest.mark.parametrize(
     "usage",
     [
-        # Astra's shape: VSCROLL in a second bracket after HSCROLL
+        # VSCROLL in a second bracket after HSCROLL
         "The sources are:\n  mouse\n"
         "mouse scroll <x> <y> [--axis HSCROLL,<h>] [--axis VSCROLL,<v>]\n",
         "The sources are:\n  mouse\n"
@@ -414,7 +414,7 @@ def test_another_commands_block_is_not_read_for_the_axes(device, android):
 
 
 def test_a_command_or_source_line_ends_the_search_for_the_options(device, android):
-    # Astra's exact string: the rotary line has no <x> <y>, but it is another
+    # The rotary line has no <x> <y>, but it is another
     # command of another source, so its options line is not the mouse line's.
     android.input_usage = (
         "mouse\n"
