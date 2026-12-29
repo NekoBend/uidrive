@@ -1,6 +1,7 @@
 """Tests for ``Device.paste_text`` and ``uidrive type --via clipboard``.
 
-Every device is a strict `FakeAndroid` made with ``clipboard=True, transport_id=7``: its
+Every device but one (the test of a device without the clipboard route) is a strict
+`FakeAndroid` made with ``clipboard=True, transport_id=7``: its
 allowlist admits the helper's ``exec:`` command, the ``sync:`` push and the
 removal of the jar, and nothing else beyond what a dump and a key need.
 """

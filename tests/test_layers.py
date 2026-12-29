@@ -31,6 +31,7 @@ import pytest
 import stateset
 import uidrive
 import uiprobe
+from stateset.apps import _AppsMixin
 from stateset.clipboard import _ClipboardSetMixin
 from uidrive.clipboard import _ClipboardMixin
 from uidrive.input import _InputMixin
@@ -336,6 +337,56 @@ def test_the_device_is_the_read_device_plus_the_input_mixins() -> None:
     assert issubclass(device, _ClipboardSetMixin)
 
 
+class _BothDevice(uidrive.Device, stateset.Device):
+    """One class on both devices, as a tool built on both makes it."""
+
+
+def test_a_device_of_both_tools_takes_each_method_from_its_owner() -> None:
+    devices = (uidrive.Device, stateset.Device)
+    assert public(_BothDevice) == public(uidrive.Device) | public(stateset.Device)
+    for device in devices:
+        for name in public(device):
+            assert vars_of(_BothDevice, name) is vars_of(device, name), name
+
+
+def test_neither_tool_hides_a_private_method_of_the_other() -> None:
+    def own(device: type) -> set[str]:
+        return {n for n in dir(device) if not n.startswith("__")}
+
+    for device in (uidrive.Device, stateset.Device):
+        hidden = {
+            name
+            for name in own(device)
+            if vars_of(_BothDevice, name) is not vars_of(device, name)
+        }
+        # Each sending mixin declares prefixes of its own; the pin reads them all.
+        assert hidden <= {"_CHANGING_PREFIXES"}, (device.__module__, hidden)
+
+
+def test_a_device_of_both_tools_keeps_every_private_method() -> None:
+    # Put together from the same mixins side by side, every attribute, private
+    # ones included, is the very same object: neither device hides a helper that
+    # the other calls on itself.
+    side_by_side = type(
+        "SideBySide",
+        (_ReadDevice, *uidrive.Device.__bases__[1:], *stateset.Device.__bases__[1:]),
+        {},
+    )
+    # Names such as __annotations__ are left out: Python keeps them on a class
+    # object for itself, and some appear only once they were read.
+    names = {"__init__"} | {
+        name
+        for name in set(dir(side_by_side)) | set(dir(_BothDevice))
+        if not (name.startswith("__") and name.endswith("__"))
+    }
+    assert {"_guard", "_route", "_launch"} <= names
+    assert [
+        name
+        for name in sorted(names)
+        if vars_of(side_by_side, name) is not vars_of(_BothDevice, name)
+    ] == []
+
+
 # The methods of uidrive's side of the paste route.
 PASTE_METHODS = frozenset(
     {
@@ -359,6 +410,55 @@ PASTE_METHODS = frozenset(
         "_not_verified",
     }
 )
+
+
+# What `_SendState` declares for the type checker, so that the send mixins of a
+# device find each other's methods: uidrive's own, and those of stateset.
+DECLARED_BY_UIDRIVE = frozenset(
+    {
+        "tap",
+        "_wheel_scroll",
+        "_wheel_supported",
+        "swipe",
+        "scroll",
+        "scroll_display",
+        "key",
+        "type_text",
+        "paste_text",
+        "_type_piece",
+    }
+)
+DECLARED_BY_STATESET = frozenset(
+    {
+        "launch",
+        "_launch",
+        "_launch_component",
+        "_start_component",
+        "_start_component_after_stop",
+        "_check_no_failure",
+        "_launch_steps",
+        "_start",
+        "stop_app",
+        "_force_stop",
+    }
+)
+
+
+def test_the_send_state_declares_the_send_methods_and_defines_none() -> None:
+    source = (UIDRIVE_DIR / "sendstate.py").read_text(encoding="utf-8")
+    body = next(
+        node for node in ast.parse(source).body if isinstance(node, ast.ClassDef)
+    )
+    assert body.name == _SendState.__name__
+    declared = [n.name for n in ast.walk(body) if isinstance(n, ast.FunctionDef)]
+    assert len(declared) == len(set(declared))
+    assert set(declared) == DECLARED_BY_UIDRIVE | DECLARED_BY_STATESET
+    # For the type checker only: the class itself holds none of them.
+    assert not set(declared) & set(vars(_SendState))
+    for name in DECLARED_BY_UIDRIVE:
+        assert any(name in vars(cls) for cls in (_InputMixin, _ClipboardMixin)), name
+    for name in DECLARED_BY_STATESET:
+        assert name in vars(_AppsMixin), name
 
 
 def own_methods(cls: type) -> set[str]:

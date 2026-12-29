@@ -151,6 +151,11 @@ class Session:
                     step(device)
                 if self.ended_request is None and device._broken is not None:
                     self.ended_request = len(self.requests)
+            # One more read, which cannot fail: what follows a fault at the last
+            # call is checked too.
+            patch.undo()
+            with contextlib.suppress(UiprobeError, ValueError):
+                device.foreground()
         return self
 
     def inputs(self) -> list[str]:

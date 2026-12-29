@@ -1,6 +1,6 @@
-"""The Python examples of docs/uidrive/python.md import what exists.
+"""The Python examples of README.md and docs/python.md import what exists.
 
-Every ```python block of the file is parsed, and each of its imports is run:
+Every ```python block of the two files is parsed, and each of its imports is run:
 the module must import and every name taken from it must be there. Nothing
 else of an example runs here (the examples talk to a device).
 """
@@ -19,7 +19,7 @@ ROOT = next(
     for path in Path(__file__).resolve().parents
     if (path / "pyproject.toml").is_file()
 )
-FILES = [ROOT / "docs" / "uidrive" / "python.md"]
+FILES = [ROOT / "README.md", ROOT / "docs" / "python.md"]
 BLOCK = re.compile(r"^```python\n(.*?)^```", re.MULTILINE | re.DOTALL)
 
 
@@ -39,7 +39,9 @@ EXAMPLES = examples()
 
 
 def test_the_docs_have_python_examples() -> None:
-    assert len(EXAMPLES) >= 1
+    for path in FILES:
+        name = path.relative_to(ROOT).as_posix()
+        assert any(where.startswith(f"{name}#") for where, _ in EXAMPLES), name
     assert any("from uidrive import" in code for _, code in EXAMPLES)
 
 

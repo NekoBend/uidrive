@@ -53,8 +53,7 @@ SOURCE = (
     "uidrive.settingsfile.read_toml",
 )
 # Used only by the programs' tests: values they patch, the modules they reach
-# into, and the paths their table of moved names looks up
-# (tests/test_old_names.py).
+# into, and the paths that uiprobe's table of moved names looks up.
 TESTS = (
     "uidrive",
     "uidrive.AdbError",

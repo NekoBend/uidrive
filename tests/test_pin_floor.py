@@ -20,8 +20,11 @@ from typing import TYPE_CHECKING, ClassVar
 
 import pytest
 
+import stateset
 import uidrive
 from adbwire.pin import _class_floor, _PinMixin
+from stateset.apps import _AppsMixin
+from stateset.vibrate import _VibrateMixin
 from tests.fake_device import El, FakeAndroid, Screen
 from uidrive.clipboard import _ClipboardMixin
 from uidrive.input import _InputMixin
@@ -284,6 +287,23 @@ def test_a_base_that_skips_the_class_hook_keeps_the_fixed_floor() -> None:
     for prefix in FIXED:
         device._shell_text(prefix + "x", read_only=True)
     assert device.calls == [(True, True)] * len(FIXED)
+
+
+def test_the_prefixes_of_both_tools_count_on_a_device_of_both() -> None:
+    both = type("BothDevice", (uidrive.Device, stateset.Device), {})
+    declared = {
+        **DECLARED,
+        _AppsMixin: ("am ", "monkey "),
+        _VibrateMixin: (VIBRATE_SCRIPT_START,),
+    }
+    for mixin, prefixes in declared.items():
+        assert vars(mixin)["_CHANGING_PREFIXES"] == prefixes, mixin.__name__
+    assert _class_floor(both) == (*FIXED, VIBRATE_SCRIPT_START)
+    device = _recording(both)()
+    commands = [p + "x" for prefixes in declared.values() for p in prefixes]
+    for command in commands:
+        device._shell_text(command, read_only=True)
+    assert device.calls == [(True, True)] * len(commands)
 
 
 # (command, marked read-only, counts as changing)

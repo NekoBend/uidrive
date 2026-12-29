@@ -1,7 +1,9 @@
-"""The version of uidrive is the one of pyproject.toml, and its program prints it."""
+"""The version of uidrive is the one of pyproject.toml and of the README, and its
+program prints it."""
 
 from __future__ import annotations
 
+import re
 import tomllib
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -39,16 +41,23 @@ def test_the_package_under_test_is_the_source_next_to_the_tests() -> None:
 
 
 def test_the_package_is_built() -> None:
-    names = pyproject()["tool"]["uv"]["build-backend"]["module-name"]
-    assert "uidrive" in ([names] if isinstance(names, str) else names)
+    built = pyproject()["tool"]["uv"]["build-backend"]["module-name"]
+    assert built == uidrive.__name__
 
 
 def test_the_version_matches_pyproject() -> None:
     assert uidrive.__version__ == project()["version"]
 
 
-def test_the_program_is_the_one_installed() -> None:
-    assert project()["scripts"]["uidrive"] == "uidrive.cli:main"
+def test_the_readme_names_the_version() -> None:
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    named = re.findall(r"\bversion (\d[0-9A-Za-z.+]*[0-9A-Za-z])", readme)
+    assert named
+    assert set(named) == {uidrive.__version__}
+
+
+def test_the_program_is_the_only_one_installed() -> None:
+    assert project()["scripts"] == {"uidrive": "uidrive.cli:main"}
 
 
 def test_the_program_prints_the_version_of_its_own_package(

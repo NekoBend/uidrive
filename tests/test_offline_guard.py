@@ -3,16 +3,17 @@
 uidrive opens no socket, starts no process and writes no file; it reaches the
 device only through the packages it is built on. It opens a file in one place,
 the reader of the settings file, and read-only. The shared rules are in
-tests/adbwire/offline_rules.py; `local_problems` adds two of uidrive's own: no
-other way to read a file, and no other name for `os`, by which the shared
-rules would not know its calls. `SETTINGS_READERS` lists each use of the
-settings file's reader.
+tests/adbwire/offline_rules.py, which look for writes and refuse another name
+for `os`. `local_problems` adds uidrive's own: no other way to read a file, and
+no other name for a module of `os` or for `shlex`. `SETTINGS_READERS` lists each
+import and each use of the settings file's reader.
 """
 
 from __future__ import annotations
 
 import ast
 import os
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -61,17 +62,19 @@ RULES = Rules(
 )
 
 
-# Each opens a file: the two readers of a path, the option by which argparse
-# reads arguments from a file that an argument names, and the lexer that can
-# include files.
+# Each can lead to a file being read: the two readers of a path, the option by
+# which argparse reads arguments from a file that an argument names, and the
+# lexer that can include files.
 FILE_READERS = frozenset(
     {"read_text", "read_bytes", "fromfile_prefix_chars", "shlex.shlex"}
 )
-# Where the readers of the settings file are named, imports included, and how
-# often: another use could read another file.
+# Modules that keep their own name, so that their calls are recognised.
+UNALIASED = frozenset({"os", "shlex"})
+# How often each reader of the settings file is imported and used, by file:
+# another use could read another file.
 SETTINGS_READERS = {
-    (SETTINGS_FILE, "_read_bytes"): 1,
-    ("uidrive/keyrules.py", "read_toml"): 2,  # the import and the call
+    (SETTINGS_FILE, "_read_bytes"): (0, 1),
+    ("uidrive/keyrules.py", "read_toml"): (1, 1),
 }
 
 
@@ -97,29 +100,37 @@ def local_problems(source: str) -> list[str]:
     for node in ast.walk(ast.parse(source)):
         line = getattr(node, "lineno", 0)
         found += [
-            f"line {line}: {name} reads a file"
+            f"line {line}: {name} can read a file"
             for name in used_names(node)
             if name in FILE_READERS
         ]
         if isinstance(node, ast.Import):
             found += [
-                f"line {line}: os is imported as {alias.asname}"
+                f"line {line}: {alias.name} is imported as {alias.asname}"
                 for alias in node.names
-                if alias.name.split(".")[0] == "os" and alias.asname not in {None, "os"}
+                if alias.name.split(".")[0] in UNALIASED
+                and alias.asname not in {None, alias.name}
             ]
     return found
 
 
-def settings_readers(source: str, filename: str) -> dict[tuple[str, str], int]:
-    """Return how often `source` names each reader of the settings file."""
+def settings_readers(
+    source: str, filename: str
+) -> dict[tuple[str, str], tuple[int, int]]:
+    """Return how often `source` imports and uses each reader of the settings file."""
+    imported: Counter[str] = Counter()
+    used: Counter[str] = Counter()
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.ImportFrom):
+            imported.update(alias.name for alias in node.names)
+        else:
+            used.update([node.id] if isinstance(node, ast.Name) else used_names(node))
     readers = {name for _, name in SETTINGS_READERS}
-    names = [
-        name
-        for node in ast.walk(ast.parse(source))
-        for name in ([node.id] if isinstance(node, ast.Name) else used_names(node))
-        if name in readers
-    ]
-    return {(filename, name): names.count(name) for name in set(names)}
+    return {
+        (filename, name): (imported[name], used[name])
+        for name in sorted(readers)
+        if imported[name] or used[name]
+    }
 
 
 def test_every_source_file_is_checked() -> None:
@@ -166,25 +177,29 @@ def test_a_forbidden_line_in_the_settings_reader_is_found(
 @pytest.mark.parametrize(
     ("added", "problem"),
     [
-        ("def f(path):\n    return path.read_text()", "read_text reads a file"),
-        ("def f(path):\n    return Path(path).read_bytes()", "read_bytes reads a file"),
-        ("def f(path):\n    read = path.read_text", "read_text reads a file"),
+        ("def f(path):\n    return path.read_text()", "read_text can read a file"),
+        (
+            "def f(path):\n    return Path(path).read_bytes()",
+            "read_bytes can read a file",
+        ),
+        ("def f(path):\n    read = path.read_text", "read_text can read a file"),
         (
             "ArgumentParser(fromfile_prefix_chars='@')",
-            "fromfile_prefix_chars reads a file",
+            "fromfile_prefix_chars can read a file",
         ),
         (
             "def f(parser):\n    parser.fromfile_prefix_chars = '@'",
-            "fromfile_prefix_chars reads a file",
+            "fromfile_prefix_chars can read a file",
         ),
         (
             "OPTIONS = {'fromfile_prefix_chars': '@'}\nArgumentParser(**OPTIONS)",
-            "fromfile_prefix_chars reads a file",
+            "fromfile_prefix_chars can read a file",
         ),
-        ("def f(text):\n    return shlex.shlex(text)", "shlex.shlex reads a file"),
-        ("from shlex import shlex", "shlex.shlex reads a file"),
+        ("def f(text):\n    return shlex.shlex(text)", "shlex.shlex can read a file"),
+        ("from shlex import shlex", "shlex.shlex can read a file"),
         ("import os as _os\n_os.popen('x')", "os is imported as _os"),
-        ("def f():\n    import os.path as p", "os is imported as p"),
+        ("import shlex as lex\nlex.shlex('x')", "shlex is imported as lex"),
+        ("def f():\n    import os.path as p", "os.path is imported as p"),
     ],
 )
 def test_the_local_rules_find_each_form(added: str, problem: str) -> None:
@@ -202,7 +217,7 @@ def test_ordinary_names_are_no_problem() -> None:
 
 
 def test_the_settings_reader_is_used_only_where_it_is_listed() -> None:
-    uses: dict[tuple[str, str], int] = {}
+    uses: dict[tuple[str, str], tuple[int, int]] = {}
     for path in RULES.sources():
         uses |= settings_readers(path.read_text(encoding="utf-8"), RULES.key(path))
     assert uses == SETTINGS_READERS
@@ -211,16 +226,20 @@ def test_the_settings_reader_is_used_only_where_it_is_listed() -> None:
 @pytest.mark.parametrize(
     ("source", "uses"),
     [
-        ("from uidrive.settingsfile import _read_bytes", {"_read_bytes": 1}),
-        ("def f(p):\n    return settingsfile._read_bytes(p, p)", {"_read_bytes": 1}),
-        ("def f(p):\n    return _read_bytes(p, p)", {"_read_bytes": 1}),
-        ("from .settingsfile import read_toml\nread_toml('x')", {"read_toml": 2}),
-        ("getattr(settingsfile, 'read_toml')('x')", {"read_toml": 1}),
+        ("from uidrive.settingsfile import _read_bytes", {"_read_bytes": (1, 0)}),
+        (
+            "def f(p):\n    return settingsfile._read_bytes(p, p)",
+            {"_read_bytes": (0, 1)},
+        ),
+        ("def f(p):\n    return _read_bytes(p, p)", {"_read_bytes": (0, 1)}),
+        ("from .settingsfile import read_toml\nread_toml('x')", {"read_toml": (1, 1)}),
+        ("getattr(settingsfile, 'read_toml')('x')", {"read_toml": (0, 1)}),
+        ("s.read_toml('a')\ns.read_toml('b')", {"read_toml": (0, 2)}),
         ("def f(p):\n    return other(p)", {}),
     ],
 )
 def test_each_use_of_the_settings_reader_is_seen(
-    source: str, uses: dict[str, int]
+    source: str, uses: dict[str, tuple[int, int]]
 ) -> None:
     assert settings_readers(source, "x.py") == {("x.py", n): c for n, c in uses.items()}
 
