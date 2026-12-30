@@ -3,7 +3,7 @@
 The paste key must not be sent when the app, the window or the connection
 changed after the checks, or when the time ran out; and a field whose text does
 not settle whether the paste worked is reported as not verified. Every device
-is a strict `FakeAndroid`, which refuses any command the route does not need.
+is a strict `ClipAndroid`, which refuses any command the route does not need.
 """
 
 from __future__ import annotations
@@ -22,7 +22,8 @@ from adbwire.errors import InputFailedError
 from adbwire.select import IDENTITY_COMMAND
 from stateset import clipboard as stateset_clipboard
 from tests.adbwire.fake_adb_server import Reset
-from tests.fake_device import El, FakeAndroid, Screen
+from tests.clip_device import COMMAND, ClipAndroid
+from tests.fake_device import El, Screen
 from uidrive import Device
 from uidrive.clipboard import PasteInterrupted
 from uiprobe.errors import (
@@ -58,9 +59,9 @@ def query(text: str = "", *, hint: str = "") -> El:
     )
 
 
-def make_android(fake_adb, field_text: str = "") -> FakeAndroid:
+def make_android(fake_adb, field_text: str = "") -> ClipAndroid:
     """A form with one focused field, and the same form in another app."""
-    return FakeAndroid(
+    return ClipAndroid(
         fake_adb,
         SERIAL,
         (
@@ -68,13 +69,12 @@ def make_android(fake_adb, field_text: str = "") -> FakeAndroid:
             Screen("other", f"{OTHER}/.Main", (query(),)),
         ),
         start="main",
-        clipboard=True,
         transport_id=TRANSPORT,
     )
 
 
 @pytest.fixture
-def android(fake_adb) -> FakeAndroid:
+def android(fake_adb) -> ClipAndroid:
     return make_android(fake_adb)
 
 
@@ -107,8 +107,10 @@ def after_the_last_read(fake_adb) -> list[str]:
 def assert_nothing_sent(fake_adb, android) -> None:
     """No file, no helper, no text and no input reached the device."""
     assert "sync:" not in fake_adb.requests
+    assert f"exec:{COMMAND}" not in fake_adb.requests
     assert not [r for r in fake_adb.requests if DEVICE_JAR in r]
     assert fake_adb.pushes == []
+    assert android.placed == []
     assert android.helper_starts == 0
     assert android.clipboard is None
     assert android.inputs == []
@@ -515,8 +517,9 @@ def push_is_next(services: Sequence[str]) -> bool:
     return services[-2:] == [READ, f"shell:{IDENTITY_COMMAND}"]
 
 
-def helper_is_next(services: Sequence[str]) -> bool:
-    return services[-1:] == ["sync:"]
+def text_proof_is_next(services: Sequence[str]) -> bool:
+    """The command is out: next comes the proof right before the text."""
+    return services[-1:] == [f"exec:{COMMAND}"]
 
 
 def key_is_next(services: Sequence[str]) -> bool:
@@ -579,31 +582,45 @@ def takes(now: list[float], seconds: float) -> Callable[[], None]:
 
 
 @pytest.mark.parametrize(
-    ("is_next", "step", "files"),
-    [(push_is_next, "push", 0), (helper_is_next, "set_clip", 1)],
-    ids=["push", "helper"],
+    ("is_next", "step", "files", "message"),
+    [
+        (
+            push_is_next,
+            "push",
+            0,
+            "the paste took longer than its time limit; nothing more was sent",
+        ),
+        (
+            text_proof_is_next,
+            "set_clip",
+            1,
+            "the paste took longer than its time limit",
+        ),
+    ],
+    ids=["push", "text"],
 )
-def test_a_device_selected_after_the_time_limit_gets_no_file_and_no_helper(
-    device, android, fake_adb, monkeypatch, now, is_next, step, files
+def test_a_device_selected_after_the_time_limit_gets_no_file_and_no_text(
+    device, android, fake_adb, monkeypatch, now, is_next, step, files, message
 ):
     # The limit is 60 seconds. It passes after the last check of the time,
     # while the server selects the device for this request.
     once_answered(fake_adb, monkeypatch, SELECTED, is_next, takes(now, 61.0))
     error = paste_error(device)
     assert type(error) is InputFailedError
-    assert error.message == (
-        "the paste took longer than its time limit; nothing more was sent"
-    )
+    assert error.message == message
     assert error.details == {
         "command": "type",
         "via": "clipboard",
         "step": step,
         "reason": "deadline",
     }
-    assert len(fake_adb.pushes) == fake_adb.requests.count("sync:") == files
-    # The text goes only to the input of the helper, which was never started.
-    assert not [r for r in fake_adb.requests if r.startswith("exec:CLASSPATH=")]
-    assert android.helper_starts == 0
+    assert fake_adb.requests.count(f"exec:{COMMAND}") == files
+    if files:
+        assert android.ended.wait(5)  # the helper saw its input end
+    assert len(android.placed) == files
+    assert "sync:" not in fake_adb.requests
+    assert fake_adb.pushes == []
+    assert android.clipboard_log == []  # the helper got no text
     assert (android.clipboard, android.clipboard_log) == (None, [])
     assert android.inputs == []
     assert is_cleanup(fake_adb.requests[-1])
@@ -731,7 +748,8 @@ def test_the_clean_up_is_not_sent_when_the_connection_changes_under_it(
 
 
 def interrupt_reads(monkeypatch, *which: int) -> None:
-    """Press Ctrl+C during these reads of the helper's output (1 is the first)."""
+    """Press Ctrl+C during these reads of the helper's output (1 is the first,
+    the placed line)."""
     real = adb.ExecStream.read_line
     reads = []
 
@@ -744,7 +762,7 @@ def interrupt_reads(monkeypatch, *which: int) -> None:
     monkeypatch.setattr(adb.ExecStream, "read_line", read_line)
 
 
-@pytest.mark.parametrize("interrupted", [(2,), (1, 2)], ids=["once", "twice"])
+@pytest.mark.parametrize("interrupted", [(3,), (2, 3)], ids=["once", "twice"])
 def test_ctrl_c_in_the_clean_up_still_removes_the_helpers_file(
     device, android, fake_adb, monkeypatch, interrupted
 ):

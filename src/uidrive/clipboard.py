@@ -1,9 +1,9 @@
 """`_ClipboardMixin`: pasting text through the device clipboard.
 
-Putting the text on the clipboard and clearing it (the helper, its push, its
-run and its clean-up) is `stateset.clipboard`; this module checks the field,
-presses the paste key and checks the result, and calls those methods. The
-names that moved are still offered here, as the same objects.
+Putting the text on the clipboard and clearing it (the helper, its start
+and its clean-up) is `stateset.clipboard`; this module checks the field, presses
+the paste key and checks the result, and calls those methods. The names that
+moved are still offered here, as the same objects.
 """
 
 from __future__ import annotations
@@ -479,11 +479,11 @@ class _ClipboardMixin(_SendState, _ClipboardSetMixin):
         field's text is compared with its text in the fresh dump.
 
         On the device, ``/data/local/tmp/uiprobe-clip.jar`` (2,990 bytes,
-        built in memory and checked against a pinned SHA-256) is pushed, run
-        with ``app_process`` and removed by the helper itself and again by
-        uiprobe (``rm -f``, then a check that it is gone, through the pin
-        check). The text goes to the helper on its input through the adb
-        connection: it is in no command and no file.
+        built in memory and checked against a pinned SHA-256) is written and
+        run with ``app_process`` by one command. It is removed by the helper
+        itself and again by uiprobe (``rm -f``, then a check that it is gone,
+        through the pin check). The text goes to the helper on its input
+        through the adb connection: it is in no command and no file.
 
         Returns:
             A `PasteResult`. ``jar_removed`` False means the removal of the
@@ -682,7 +682,7 @@ class _ClipboardMixin(_SendState, _ClipboardSetMixin):
     def _paste_steps(
         self, text: str, package: str, jar: bytes, before: _Field, state: _PasteState
     ) -> _Field:
-        """Push, start the helper, paste, and have the clipboard cleared.
+        """Start the helper, paste, and have the clipboard cleared.
 
         Returns the field as the fresh dump right before the key showed it.
         """

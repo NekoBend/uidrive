@@ -45,7 +45,7 @@ def _add_type_parser(add_parser: Callable[..., _Parser]) -> None:
             " after it they are refused, so that no word of the text is ever"
             " read as one of them. With --via clipboard TEXT can be any text of"
             " 1 to 1000 characters, such as Japanese: the text is put on the"
-            " device clipboard by a small helper (pushed to"
+            " device clipboard by a small helper (written to"
             " /data/local/tmp/uiprobe-clip.jar, run with app_process, removed"
             " afterwards), pasted with KEYCODE_PASTE, and"
             " the clipboard is cleared. WHAT WAS ON THE CLIPBOARD IS LOST. Nothing"
