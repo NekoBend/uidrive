@@ -145,7 +145,8 @@ def test_the_imported_names_are_the_listed_ones() -> None:
 def _private_names(source: str) -> set[tuple[str, str]]:
     """The private names of the dependencies in `source`, with their module: by a
     from-import, as an attribute of an imported module, or as the string that is
-    given with such a module to ``setattr`` and the like."""
+    given with such a module to ``setattr`` and the like. A parameter or a local
+    name that is the same as an imported module's is taken for that module."""
     tree = ast.parse(source)
     functions = [n for n in tree.body if isinstance(n, ast.FunctionDef | ast.ClassDef)]
     top = ast.Module([n for n in tree.body if n not in functions], [])
@@ -187,6 +188,19 @@ def _imports(scope: ast.AST) -> tuple[dict[str, str], set[tuple[str, str]]]:
     return modules, found
 
 
+def _module_at(path: str, modules: dict[str, str]) -> str:
+    """The module that the dotted `path` reaches: an imported one, or a module
+    below it (``cli.parser`` after an import of ``cli``). Else nothing."""
+    head, rest = path, ""
+    while head:
+        if head in modules:
+            full = modules[head] + rest
+            return full if modules[head] and (not rest or _is_module(full)) else ""
+        head, _, last = head.rpartition(".")
+        rest = f".{last}{rest}"
+    return ""
+
+
 def _dotted(node: ast.AST) -> str:
     """The path that `node` writes, such as ``stateset.cli``, or nothing."""
     if isinstance(node, ast.Attribute):
@@ -210,7 +224,7 @@ def _named_in_call(node: ast.Call, modules: dict[str, str]) -> tuple[str, str]:
         return (module, name) if module.split(".")[0] in DEPENDENCIES else ("", "")
     second = node.args[1] if len(node.args) > 1 else None
     if isinstance(second, ast.Constant):
-        return modules.get(_dotted(first), ""), str(second.value)
+        return _module_at(_dotted(first), modules), str(second.value)
     return "", ""
 
 
@@ -218,7 +232,7 @@ def _through_modules(scope: ast.AST, modules: dict[str, str]) -> set[tuple[str, 
     found: set[tuple[str, str]] = set()
     for node in ast.walk(scope):
         if isinstance(node, ast.Attribute):
-            module, name = modules.get(_dotted(node.value), ""), node.attr
+            module, name = _module_at(_dotted(node.value), modules), node.attr
         elif isinstance(node, ast.Call):
             module, name = _named_in_call(node, modules)
         else:
@@ -265,6 +279,8 @@ def test_the_private_names_that_only_the_tests_use_are_listed() -> None:
         ("import adbwire.pin as p\np._x", ("adbwire.pin", "_x")),
         ("import adbwire.pin\nm.setattr(adbwire.pin, '_x', 1)", ("adbwire.pin", "_x")),
         ("import stateset.cli.parser\nstateset.cli._X", ("stateset.cli", "_X")),
+        ("import stateset.cli\nstateset.cli.parser._X", ("stateset.cli.parser", "_X")),
+        ("from stateset import cli\ncli.parser._X", ("stateset.cli.parser", "_X")),
         ("m.setattr('adbwire.pin._x', 1)", ("adbwire.pin", "_x")),
         ("import uidrive.cli\nuidrive.cli._HANDLERS", None),
         ("import uiprobe, uiprobe._clishared\nuiprobe._clishared.main", None),
