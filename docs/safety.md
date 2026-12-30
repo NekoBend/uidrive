@@ -23,3 +23,7 @@ Details: [Commands](commands.md).
 ## Dumps can hold personal data
 
 An element is found in a dump of the screen, which holds the text that is on it. With an element, the output of `tap` and `swipe` names it with its text, description or hint. Check such output before you share it, including in an issue.
+
+## Network
+
+uidrive connects only to the adb server, which is on `127.0.0.1:5037` unless you choose another address. It makes no other network connection and no DNS lookup of its own. How the server is found and started is described in [uiprobe's network page](https://github.com/NekoBend/uiprobe/blob/main/docs/network.md).
