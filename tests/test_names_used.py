@@ -168,7 +168,14 @@ def _imports(scope: ast.AST) -> tuple[dict[str, str], set[tuple[str, str]]]:
         if isinstance(node, ast.Import):
             for alias in node.names:
                 ours = alias.name.split(".")[0] in DEPENDENCIES
-                modules[alias.asname or alias.name] = alias.name if ours else ""
+                if alias.asname:
+                    modules[alias.asname] = alias.name if ours else ""
+                    continue
+                # ``import a.b.c`` reaches a, a.b and a.b.c.
+                parts = alias.name.split(".")
+                for end in range(1, len(parts) + 1):
+                    path = ".".join(parts[:end])
+                    modules[path] = path if ours else ""
         elif isinstance(node, ast.ImportFrom) and not node.level and node.module:
             ours = node.module.split(".")[0] in DEPENDENCIES
             for alias in node.names:
@@ -188,20 +195,37 @@ def _dotted(node: ast.AST) -> str:
     return node.id if isinstance(node, ast.Name) else ""
 
 
+# The calls that take a module, or its dotted path, and a name in it as a string.
+BY_NAME = frozenset({"setattr", "delattr", "getattr", "hasattr"})
+
+
+def _named_in_call(node: ast.Call, modules: dict[str, str]) -> tuple[str, str]:
+    """The module and the name that a call such as ``setattr(pin, "_x", 1)`` or
+    ``monkeypatch.setattr("adbwire.pin._x", 1)`` means, or two empty strings."""
+    if _dotted(node.func).split(".")[-1] not in BY_NAME or not node.args:
+        return "", ""
+    first = node.args[0]
+    if isinstance(first, ast.Constant) and isinstance(first.value, str):
+        module, _, name = first.value.rpartition(".")
+        return (module, name) if module.split(".")[0] in DEPENDENCIES else ("", "")
+    second = node.args[1] if len(node.args) > 1 else None
+    if isinstance(second, ast.Constant):
+        return modules.get(_dotted(first), ""), str(second.value)
+    return "", ""
+
+
 def _through_modules(scope: ast.AST, modules: dict[str, str]) -> set[tuple[str, str]]:
     found: set[tuple[str, str]] = set()
     for node in ast.walk(scope):
         if isinstance(node, ast.Attribute):
-            owner, name = _dotted(node.value), node.attr
-        elif isinstance(node, ast.Call) and len(node.args) > 1:
-            first, second = node.args[:2]
-            if not isinstance(second, ast.Constant):
-                continue
-            owner, name = _dotted(first), str(second.value)
+            module, name = modules.get(_dotted(node.value), ""), node.attr
+        elif isinstance(node, ast.Call):
+            module, name = _named_in_call(node, modules)
         else:
             continue
-        if modules.get(owner) and _private(name):
-            found.add((modules[owner], name))
+        # A private module, such as uiprobe._clishared, is no name in a module.
+        if module and _private(name) and not _is_module(f"{module}.{name}"):
+            found.add((module, name))
     return found
 
 
@@ -240,7 +264,11 @@ def test_the_private_names_that_only_the_tests_use_are_listed() -> None:
         ("import adbwire.pin\nadbwire.pin._x", ("adbwire.pin", "_x")),
         ("import adbwire.pin as p\np._x", ("adbwire.pin", "_x")),
         ("import adbwire.pin\nm.setattr(adbwire.pin, '_x', 1)", ("adbwire.pin", "_x")),
+        ("import stateset.cli.parser\nstateset.cli._X", ("stateset.cli", "_X")),
+        ("m.setattr('adbwire.pin._x', 1)", ("adbwire.pin", "_x")),
         ("import uidrive.cli\nuidrive.cli._HANDLERS", None),
+        ("import uiprobe, uiprobe._clishared\nuiprobe._clishared.main", None),
+        ("from adbwire import pin\npytest.param(pin, '_x')", None),
         ("from adbwire import pin\npin.REPIN_WAIT", None),
         ("from uidrive import cli\ncli._HANDLERS", None),
     ],
