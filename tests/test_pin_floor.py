@@ -25,7 +25,8 @@ import uidrive
 from adbwire.pin import _class_floor, _PinMixin
 from stateset.apps import _AppsMixin
 from stateset.vibrate import _VibrateMixin
-from tests.fake_device import El, FakeAndroid, Screen
+from tests.clip_device import ClipAndroid
+from tests.fake_device import El, Screen
 from uidrive.clipboard import _ClipboardMixin
 from uidrive.input import _InputMixin
 
@@ -427,9 +428,9 @@ def _send_everything(device: uidrive.Device) -> None:
 def test_every_unmarked_request_starts_with_what_its_mixin_declares(
     fake_adb: FakeAdbServer, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    FakeAndroid(
+    ClipAndroid(
         fake_adb, SERIAL, _screens(), start="main", transport_id=7,
-        general_swipes=True, wheel=True, clipboard=True,
+        general_swipes=True, wheel=True,
     )  # fmt: skip
     records = _record_requests(monkeypatch)
     _send_everything(uidrive.Device(adb_server=fake_adb.address))

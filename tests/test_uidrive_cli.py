@@ -22,7 +22,8 @@ import pytest
 
 from adbwire.adb import ExecStream
 from tests.adbwire.fake_adb_server import FakeAdbServer
-from tests.fake_device import El, FakeAndroid, Screen
+from tests.clip_device import COMMAND, ClipAndroid
+from tests.fake_device import El, Screen
 from uidrive import __version__, cli
 from uidrive.cli import commands as cli_commands
 from uiprobe._clishared import INTERRUPTED
@@ -91,8 +92,9 @@ def run_program(
 ) -> Result:
     """Run `argv` as ``uidrive`` on a fresh fake device.
 
-    With `interrupt` the first read of the clipboard helper's output raises
-    ``KeyboardInterrupt``, as Ctrl+C would.
+    With `interrupt` the read of the clipboard helper's answer to the text (the
+    second read, after the placed line) raises ``KeyboardInterrupt``, as Ctrl+C
+    would.
     """
     monkeypatch.setattr(cli_commands, "datetime", FrozenDatetime)
     monkeypatch.setattr(reads, "datetime", FrozenDatetime)
@@ -100,7 +102,7 @@ def run_program(
 
     def read_line(self, timeout=None):
         reads_seen.append(1)
-        if len(reads_seen) == 1:
+        if len(reads_seen) == 2:
             raise KeyboardInterrupt
         return REAL_READ_LINE(self, timeout)
 
@@ -112,12 +114,11 @@ def run_program(
             "sys.stdin", io.TextIOWrapper(io.BytesIO(stdin), encoding="utf-8")
         )
     with FakeAdbServer() as server:
-        android = FakeAndroid(
+        android = ClipAndroid(
             server,
             SERIAL,
             SCREENS,
             start="main",
-            clipboard=True,
             transport_id=7,
             general_swipes=True,
         )
@@ -374,7 +375,7 @@ def test_type_through_the_clipboard(capsys, monkeypatch):
     code, out, err, commands, _ = run_program(capsys, monkeypatch, argv)
     assert (code, err) == (0, "")
     assert out == "typed 6 characters via clipboard (checked)\n"
-    assert any(kind == "sync" or "ClipHelper" in command for kind, command in commands)
+    assert ("exec", COMMAND) in commands
 
 
 def test_type_through_the_clipboard_json(capsys, monkeypatch):
@@ -511,7 +512,7 @@ def test_type_through_the_clipboard_interrupted(capsys, monkeypatch, as_json):
     assert code == INTERRUPTED[1]
     assert JAPANESE not in out + err
     # the helper was told to clear and the jar was removed before the exit
-    assert any("rm -f" in command for _, command in commands)
+    assert [c for _, c in commands if "echo uiprobe-rm:" in c]
     if as_json:
         assert err == ""
         assert json.loads(out)["error"]["code"] == "interrupted"
@@ -528,14 +529,12 @@ def test_a_paste_interrupted_error_is_the_one_that_reaches_the_caller(
     monkeypatch.setattr(cli_commands, "datetime", FrozenDatetime)
     monkeypatch.setattr(ExecStream, "read_line", REAL_READ_LINE)
     with FakeAdbServer() as server:
-        FakeAndroid(
-            server, SERIAL, SCREENS, start="main", clipboard=True, transport_id=7
-        )
+        ClipAndroid(server, SERIAL, SCREENS, start="main", transport_id=7)
         seen: list[int] = []
 
         def read_line(self, timeout=None):
             seen.append(1)
-            if len(seen) == 1:
+            if len(seen) == 2:
                 raise KeyboardInterrupt
             return REAL_READ_LINE(self, timeout)
 

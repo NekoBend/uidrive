@@ -2,8 +2,8 @@
 
 The app in front is read once, before anything is sent (the read the package
 check makes with ``--package``), and used as PACKAGE for every later check.
-Every device is a strict `FakeAndroid` made with ``clipboard=True,
-transport_id=7``, as in ``test_paste.py``.
+Every device is a strict `ClipAndroid` made with ``transport_id=7``, as in
+``test_paste.py``.
 """
 
 from __future__ import annotations
@@ -13,7 +13,9 @@ import re
 
 import pytest
 
-from tests.fake_device import El, FakeAndroid, Screen
+from adbguest.clipjar import pinned_jar
+from tests.clip_device import ClipAndroid
+from tests.fake_device import El, Screen
 from uidrive import Device, cli
 from uidrive.clipboard import PasteResult
 from uiprobe._clishared import EXIT_CODES
@@ -43,13 +45,12 @@ def make(
     serial: str = SERIAL,
     transport_id: int = 7,
     focused_app_line: bool = True,
-) -> FakeAndroid:
-    return FakeAndroid(
+) -> ClipAndroid:
+    return ClipAndroid(
         fake_adb,
         serial,
         screens or form(query(), El((10, 10, 300, 60), text="Title")),
         start="main",
-        clipboard=True,
         transport_id=transport_id,
         focused_app_line=focused_app_line,
     )
@@ -89,7 +90,7 @@ def commands_of(fake_adb, serial: str) -> list[tuple[str, str]]:
     ]
 
 
-def only_read_the_front(fake_adb, android: FakeAndroid, *reads: str) -> None:
+def only_read_the_front(fake_adb, android: ClipAndroid, *reads: str) -> None:
     """Fail unless the device got the identity read and exactly `reads` (the
     read of the app in front), and nothing else: no push, helper, dump or input.
     """
@@ -138,14 +139,8 @@ def test_the_foreground_route_sends_what_the_package_route_sends(fake_adb):
     # nothing is added and nothing is left out: the same commands ...
     assert commands_of(fake_adb, SERIAL) == commands_of(fake_adb, other)
     assert commands_of(fake_adb, SERIAL)
-    # ... the same pushed file (bytes, mode, time) ...
-    pushes = [
-        [(p.path, p.mode, p.data, p.mtime) for p in fake_adb.pushes if p.serial == s]
-        for s in (SERIAL, other)
-    ]
-    assert pushes[0] == pushes[1]
-    assert len(pushes[0]) == 1
-    assert front.pushed == given.pushed
+    # ... the same written file ...
+    assert front.placed == given.placed == [pinned_jar()]
     # ... and the same clipboard events, helper starts and result
     assert front.clipboard_log == given.clipboard_log == ["set", "paste", "cleared"]
     assert front.helper_starts == given.helper_starts == 1
@@ -316,7 +311,7 @@ def test_a_python_caller_is_refused_the_same_way(fake_adb):
 # --- no app, or no app that can be told, in front: nothing is sent ---
 
 
-def unknown_front(fake_adb) -> FakeAndroid:
+def unknown_front(fake_adb) -> ClipAndroid:
     android = make(fake_adb)
     # a second, different focused app: the source is ambiguous, so unknown
     android.extra_dumpsys["window"] = "  mFocusedApp=ActivityRecord{1 u0 a.b/.C t3}\n"

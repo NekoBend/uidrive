@@ -14,6 +14,7 @@ import sys
 import pytest
 
 from tests.adbwire.fake_adb_server import Fail, Reset
+from tests.clip_device import ClipAndroid
 from tests.fake_device import El, FakeAndroid, Screen
 from uidrive import Device, cli
 from uidrive.text import (
@@ -38,19 +39,18 @@ TEXT = "open sesame"
 
 
 @pytest.fixture
-def android(fake_adb) -> FakeAndroid:
+def android(fake_adb) -> ClipAndroid:
     field = El(
         (10, 100, 300, 160),
         cls="android.widget.EditText",
         focusable=True,
         focused=True,
     )
-    return FakeAndroid(
+    return ClipAndroid(
         fake_adb,
         SERIAL,
         (Screen("main", f"{SHOP}/.Main", (field,)),),
         start="main",
-        clipboard=True,
         transport_id=TRANSPORT,
     )
 
