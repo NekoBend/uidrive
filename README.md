@@ -77,7 +77,7 @@ screen = device.dump()
 device.tap(screen.find_one(resource_id="email"))
 ```
 
-When the screen shows that this field has the focus, `device.type_text("user@example.com")` types into it.
+To type, first check that this field has the focus, then call `device.type_text("user@example.com")`. The text goes to the field that has the focus when Android receives it, which can be another one by then.
 
 `uidrive.Device` is `uiprobe.Device` with the input added.
 
