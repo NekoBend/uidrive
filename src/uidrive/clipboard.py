@@ -66,11 +66,11 @@ ROUTE_LIMIT: Final = 60.0
 """Seconds the whole paste route may take, from the first request to the check."""
 
 PASTE_WINDOW: Final = 10.0
-"""Seconds from sending the text to the helper to the end of the paste key.
+"""Seconds from sending the text to the helper to the writing of the paste key.
 
 A helper that keeps running tries to clear the clipboard on its own about 15
-seconds after it set it (a fixed value of the pinned jar), so the key must be
-done well before that. The timer is no clean-up to rely on: the device can
+seconds after it set it (a fixed value of the pinned jar), so the key must go
+out well before that. The timer is no clean-up to rely on: the device can
 stop the helper when the adb connection closes, and the text then stays.
 """
 
@@ -503,8 +503,8 @@ class _ClipboardMixin(_SendState, _ClipboardSetMixin):
                 ``no_focused_field``, ``several_focused_fields``,
                 ``password_field``, ``foreground_unknown``,
                 ``system_ui_in_front``, ``activity_unknown``,
-                ``field_not_unique`` or, right before the key only,
-                ``focus_changed`` or ``screen_changed``. With a ``step`` the
+                ``field_not_unique``, ``focus_changed`` or, right before the
+                key only, ``screen_changed``. With a ``step`` the
                 clipboard was set already. ``details["package_from"]`` is ``given`` or
                 ``foreground``, next to ``details["package"]`` (which
                 ``foreground_unknown`` does not have).

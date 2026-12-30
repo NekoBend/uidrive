@@ -2877,7 +2877,7 @@ def test_nothing_but_the_key_follows_the_final_comparison(device, fake_adb):
 
 
 def test_a_slow_proof_cannot_carry_the_text_past_the_route_limit(
-    device, android, fake_adb, monkeypatch
+    device, android, monkeypatch
 ):
     now = fake_clock(device, monkeypatch)
     real = type(device)._prove_boot
@@ -2888,12 +2888,13 @@ def test_a_slow_proof_cannot_carry_the_text_past_the_route_limit(
             now[0] += 61.0  # the proof before the text took 61 seconds
 
     monkeypatch.setattr(type(device), "_prove_boot", prove)
+    sent = record_sends(monkeypatch)
     with pytest.raises(UiprobeError) as caught:
         device.paste_text(JAPANESE, package=SHOP)
     assert caught.value.details["reason"] == "deadline"
     assert caught.value.details["step"] == "set_clip"
-    assert JAPANESE.encode() not in b"".join(fake_adb.wire)
-    assert android.clipboard in (None, "")
+    assert sent == [pinned_jar()]  # and not a byte of the text
+    assert android.clipboard is None
 
 
 def test_a_slow_proof_before_the_key_sends_no_key(device, android, monkeypatch):
