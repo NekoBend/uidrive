@@ -4,12 +4,16 @@
 
 Send taps, swipes, keys and text to an Android device or emulator over `adb`, from the command line or from Python.
 
+**It presses real buttons: use an emulator, or a test device with test accounts.** Here `-s` names an emulator:
+
 ```console
-$ uidrive tap --id email
+$ uidrive -s emulator-5554 tap --id email
 tapped e3 EditText id=email hint="メールアドレス" [tap] at 540,660
-$ uidrive type user@example.com
+$ uidrive -s emulator-5554 type user@example.com
 typed 16 characters
 ```
+
+`type` writes into whatever field has the focus, so look at the screen after the tap.
 
 - **By name:** say which element you mean, by its text, id or description. [uiprobe](https://github.com/NekoBend/uiprobe) finds it on the screen.
 - **Never sent twice:** a tap, swipe or key is sent once and not repeated, not even after a lost connection.
@@ -19,7 +23,7 @@ typed 16 characters
 
 ## Installation
 
-**An older uiprobe or uidrive must be uninstalled first:** see [Installing over an older version](docs/installation.md#installing-over-an-older-version).
+**Is an older uiprobe or uidrive installed?** Then use a new environment, or uninstall both first and follow [these steps](docs/installation.md#installing-over-an-older-version).
 
 uidrive is installed from GitHub (`git` is needed). The command and the Python package, in a virtual environment:
 
@@ -41,7 +45,7 @@ uv tool install git+https://github.com/NekoBend/uidrive.git
 | press it long | `uidrive tap --long` | [Tapping](docs/commands.md#tapping) |
 | drag one finger, or scroll | `uidrive swipe` | [Swiping and scrolling](docs/commands.md#swiping-and-scrolling) |
 | press one key | `uidrive key` | [Pressing keys](docs/commands.md#pressing-keys) |
-| type ASCII text into the focused field | `uidrive type` | [Typing text](docs/commands.md#typing-text) |
+| type printable ASCII text into the focused field | `uidrive type` | [Typing text](docs/commands.md#typing-text) |
 | paste other text, such as Japanese | `uidrive type --via clipboard` | [Non-ASCII text](docs/commands.md#non-ascii-text-such-as-japanese) |
 | do the same from Python | `uidrive.Device` | [python.md](docs/python.md) |
 
@@ -73,7 +77,7 @@ device.type_text("user@example.com")
 ## Good to know
 
 - **Every command changes the device.** `tap`, `swipe` and `key` act on whatever screen is showing, in any app. They press what you name, also a button called "Delete" or "Buy" ([what is sent](docs/safety.md#what-is-sent)).
-- **Use an emulator, or a test device with test accounts.** Do not run uidrive on a phone that holds your own accounts, payment methods or messages.
+- **Not on your own phone:** do not run uidrive on a phone that holds your own accounts, payment methods or messages.
 - **`type` sends text to whatever field has the focus**, in any app.
 - **Without `-s`** uidrive uses the device named in `ANDROID_SERIAL`, else the only ready one.
 - **Ten keys are always refused**, such as power and call. More are refused by a list that a settings file can change ([the keys](docs/commands.md#pressing-keys)).
