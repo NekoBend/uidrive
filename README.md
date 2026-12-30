@@ -66,7 +66,7 @@ $ uidrive -s emulator-5554 type user@example.com
 typed 16 characters
 ```
 
-Find a field, tap it and type, from Python. The text goes to the field that has the focus after the tap; nothing checks that it is this one:
+Find a field and tap it, from Python:
 
 ```python
 from uidrive import Device
@@ -75,8 +75,9 @@ from uidrive import Device
 device = Device("emulator-5554")
 screen = device.dump()
 device.tap(screen.find_one(resource_id="email"))
-device.type_text("user@example.com")
 ```
+
+When the screen shows that this field has the focus, `device.type_text("user@example.com")` types into it.
 
 `uidrive.Device` is `uiprobe.Device` with the input added.
 
@@ -84,7 +85,7 @@ device.type_text("user@example.com")
 
 - **Every command changes the device.** `tap`, `swipe` and `key` act on whatever screen is showing, in any app. They press what you name, also a button called "Delete" or "Buy" ([what is sent](docs/safety.md#what-is-sent)).
 - **Not on your own phone:** do not run uidrive on a phone that holds your own accounts, payment methods or messages.
-- **`type` sends text to whatever field has the focus**, in any app.
+- **Plain `type` sends text to whatever field has the focus**, in any app.
 - **Without `-s`** uidrive uses the device named in `ANDROID_SERIAL`, else the only ready one.
 - **Ten keys are always refused**, such as power and call. More are refused by a list that a settings file can change ([the keys](docs/commands.md#pressing-keys)).
 - **`--via clipboard` overwrites the device clipboard.** The text can stay on it, for example after a lost connection; the command says so.

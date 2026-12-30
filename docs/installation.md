@@ -4,12 +4,12 @@ The two commands to install it are in the [README](../README.md#installation).
 
 ## Installing over an older version
 
-**If you have an older uiprobe or uidrive, uninstall both first.** Older versions of uiprobe contain `stateset`, and still older ones uidrive too. Two packages would then claim the same files, and all of these versions have the same version number.
+**Do not install uidrive over an older uiprobe or uidrive.** Older versions of uiprobe contain `stateset`, and still older ones uidrive too. Two packages would then claim the same files, and all of these versions have the same version number.
 
-- With pip, use a new environment, or run `pip uninstall uidrive uiprobe stateset adbwire adbguest` first (and `uicrawl` if it is there).
-- With uv, run `uv tool uninstall uidrive` and `uv tool uninstall uiprobe`; an answer that one is not installed is fine.
+- With pip, use a new environment. To keep the old one, first run `pip uninstall uidrive uiprobe stateset adbwire adbguest` in it (and `uicrawl` if it is there).
+- With `uv tool`, first run `uv tool uninstall uidrive` and `uv tool uninstall uiprobe`; an answer that one is not installed is fine.
 
-The commands of the old uiprobe go away with it. Install again what you use: [uiprobe](https://github.com/NekoBend/uiprobe#installation), [stateset](https://github.com/NekoBend/stateset#installation) or [uicrawl](https://github.com/NekoBend/uicrawl).
+When you uninstall the old uiprobe, its commands go away with it. Install again what you use: [uiprobe](https://github.com/NekoBend/uiprobe#installation), [stateset](https://github.com/NekoBend/stateset#installation) or [uicrawl](https://github.com/NekoBend/uicrawl).
 
 ## When files are missing
 
