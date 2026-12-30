@@ -78,6 +78,7 @@ TESTS_ONLY = {
     "adbwire.adb": "_send_request",
     "adbwire.pin": "_PinMixin _class_floor",
     "stateset.apps": "_AppsMixin",
+    "stateset.cli": "_HANDLERS",
     "stateset.clipboard": "_monotonic",
     "stateset.vibrate": "_VibrateMixin",
     "uiprobe._clishared": "_error_object",
@@ -144,7 +145,8 @@ def test_the_imported_names_are_the_listed_ones() -> None:
 def _private_names(source: str) -> set[tuple[str, str]]:
     """The private names of the dependencies in `source`, with their module: by a
     from-import, as an attribute of an imported module, or as the string that is
-    given with such a module to ``setattr`` and the like."""
+    given with such a module to ``setattr`` and the like. A parameter or a local
+    name that is the same as an imported module's is taken for that module."""
     tree = ast.parse(source)
     functions = [n for n in tree.body if isinstance(n, ast.FunctionDef | ast.ClassDef)]
     top = ast.Module([n for n in tree.body if n not in functions], [])
@@ -158,37 +160,86 @@ def _private_names(source: str) -> set[tuple[str, str]]:
 
 
 def _imports(scope: ast.AST) -> tuple[dict[str, str], set[tuple[str, str]]]:
-    """The modules that the from-imports in `scope` name (empty for one that is
-    none of a dependency), and the private names that they import."""
+    """The modules that the imports in `scope` name, by the name or the dotted
+    path that reaches them (empty for one that is none of a dependency), and the
+    private names that from-imports take."""
     modules: dict[str, str] = {}
     found: set[tuple[str, str]] = set()
     for node in ast.walk(scope):
-        if not isinstance(node, ast.ImportFrom) or node.level or not node.module:
-            continue
-        ours = node.module.split(".")[0] in DEPENDENCIES
-        for alias in node.names:
-            full = f"{node.module}.{alias.name}"
-            module = ours and _is_module(full)
-            modules[alias.asname or alias.name] = full if module else ""
-            if ours and not module and _private(alias.name):
-                found.add((node.module, alias.name))
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                ours = alias.name.split(".")[0] in DEPENDENCIES
+                if alias.asname:
+                    modules[alias.asname] = alias.name if ours else ""
+                    continue
+                # ``import a.b.c`` reaches a, a.b and a.b.c.
+                parts = alias.name.split(".")
+                for end in range(1, len(parts) + 1):
+                    path = ".".join(parts[:end])
+                    modules[path] = path if ours else ""
+        elif isinstance(node, ast.ImportFrom) and not node.level and node.module:
+            ours = node.module.split(".")[0] in DEPENDENCIES
+            for alias in node.names:
+                full = f"{node.module}.{alias.name}"
+                module = ours and _is_module(full)
+                modules[alias.asname or alias.name] = full if module else ""
+                if ours and not module and _private(alias.name):
+                    found.add((node.module, alias.name))
     return modules, found
+
+
+def _module_at(path: str, modules: dict[str, str]) -> str:
+    """The module that the dotted `path` reaches: an imported one, or a module
+    below it (``cli.parser`` after an import of ``cli``). Else nothing."""
+    head, rest = path, ""
+    while head:
+        if head in modules:
+            full = modules[head] + rest
+            return full if modules[head] and (not rest or _is_module(full)) else ""
+        head, _, last = head.rpartition(".")
+        rest = f".{last}{rest}"
+    return ""
+
+
+def _dotted(node: ast.AST) -> str:
+    """The path that `node` writes, such as ``stateset.cli``, or nothing."""
+    if isinstance(node, ast.Attribute):
+        owner = _dotted(node.value)
+        return f"{owner}.{node.attr}" if owner else ""
+    return node.id if isinstance(node, ast.Name) else ""
+
+
+# The calls that take a module, or its dotted path, and a name in it as a string.
+BY_NAME = frozenset({"setattr", "delattr", "getattr", "hasattr"})
+
+
+def _named_in_call(node: ast.Call, modules: dict[str, str]) -> tuple[str, str]:
+    """The module and the name that a call such as ``setattr(pin, "_x", 1)`` or
+    ``monkeypatch.setattr("adbwire.pin._x", 1)`` means, or two empty strings."""
+    if _dotted(node.func).split(".")[-1] not in BY_NAME or not node.args:
+        return "", ""
+    first = node.args[0]
+    if isinstance(first, ast.Constant) and isinstance(first.value, str):
+        module, _, name = first.value.rpartition(".")
+        return (module, name) if module.split(".")[0] in DEPENDENCIES else ("", "")
+    second = node.args[1] if len(node.args) > 1 else None
+    if isinstance(second, ast.Constant):
+        return _module_at(_dotted(first), modules), str(second.value)
+    return "", ""
 
 
 def _through_modules(scope: ast.AST, modules: dict[str, str]) -> set[tuple[str, str]]:
     found: set[tuple[str, str]] = set()
     for node in ast.walk(scope):
-        if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
-            owner, name = node.value.id, node.attr
-        elif isinstance(node, ast.Call) and len(node.args) > 1:
-            first, second = node.args[:2]
-            if not isinstance(first, ast.Name) or not isinstance(second, ast.Constant):
-                continue
-            owner, name = first.id, str(second.value)
+        if isinstance(node, ast.Attribute):
+            module, name = _module_at(_dotted(node.value), modules), node.attr
+        elif isinstance(node, ast.Call):
+            module, name = _named_in_call(node, modules)
         else:
             continue
-        if modules.get(owner) and _private(name):
-            found.add((modules[owner], name))
+        # A private module, such as uiprobe._clishared, is no name in a module.
+        if module and _private(name) and not _is_module(f"{module}.{name}"):
+            found.add((module, name))
     return found
 
 
@@ -224,6 +275,16 @@ def test_the_private_names_that_only_the_tests_use_are_listed() -> None:
         ("from adbwire.pin import _PinMixin", ("adbwire.pin", "_PinMixin")),
         ("from adbwire import pin\npin._x", ("adbwire.pin", "_x")),
         ("from adbwire import pin as p\nm.setattr(p, '_x', 1)", ("adbwire.pin", "_x")),
+        ("import adbwire.pin\nadbwire.pin._x", ("adbwire.pin", "_x")),
+        ("import adbwire.pin as p\np._x", ("adbwire.pin", "_x")),
+        ("import adbwire.pin\nm.setattr(adbwire.pin, '_x', 1)", ("adbwire.pin", "_x")),
+        ("import stateset.cli.parser\nstateset.cli._X", ("stateset.cli", "_X")),
+        ("import stateset.cli\nstateset.cli.parser._X", ("stateset.cli.parser", "_X")),
+        ("from stateset import cli\ncli.parser._X", ("stateset.cli.parser", "_X")),
+        ("m.setattr('adbwire.pin._x', 1)", ("adbwire.pin", "_x")),
+        ("import uidrive.cli\nuidrive.cli._HANDLERS", None),
+        ("import uiprobe, uiprobe._clishared\nuiprobe._clishared.main", None),
+        ("from adbwire import pin\npytest.param(pin, '_x')", None),
         ("from adbwire import pin\npin.REPIN_WAIT", None),
         ("from uidrive import cli\ncli._HANDLERS", None),
     ],
