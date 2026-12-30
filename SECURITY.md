@@ -4,7 +4,7 @@
 
 Report a suspected vulnerability privately through GitHub: on the repository's **Security** tab, choose **Report a vulnerability**. This is the only channel for reports; there is no email address. Please do not open a public issue for a vulnerability. When you are not sure whether something is a security problem, report it privately anyway.
 
-uidrive is built on [uiprobe](https://github.com/NekoBend/uiprobe/blob/main/SECURITY.md) (reads the screen, sets the clipboard), [adbwire](https://github.com/NekoBend/adbwire/blob/main/SECURITY.md) (talks to the adb server) and [adbguest](https://github.com/NekoBend/adbguest/blob/main/SECURITY.md) (builds the clipboard helper). When you cannot tell which of them has the problem, report it here.
+uidrive is built on [uiprobe](https://github.com/NekoBend/uiprobe/blob/main/SECURITY.md) (reads the screen), [stateset](https://github.com/NekoBend/stateset/blob/main/SECURITY.md) (sets the clipboard with a helper on the device), [adbwire](https://github.com/NekoBend/adbwire/blob/main/SECURITY.md) (talks to the adb server) and [adbguest](https://github.com/NekoBend/adbguest/blob/main/SECURITY.md) (builds the clipboard helper). When you cannot tell which of them has the problem, report it here.
 
 Please include the uidrive commit you ran (the version number does not identify a snapshot), your operating system and Python version, your Platform-Tools version (`adb version`) and the Android version or API level of the device.
 

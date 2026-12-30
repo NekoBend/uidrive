@@ -24,11 +24,12 @@ PINNED = re.compile(
     r"(?P<name>[a-z]+) @ git\+https://github\.com/NekoBend/(?P=name)\.git"
     r"@(?P<commit>[0-9a-f]{40})"
 )
-# The packages of each distribution that uidrive uses: uiprobe's holds stateset.
+# The packages of each distribution that uidrive uses.
 PACKAGES = {
     "adbguest": {"adbguest"},
     "adbwire": {"adbwire"},
-    "uiprobe": {"uiprobe", "stateset"},
+    "stateset": {"stateset"},
+    "uiprobe": {"uiprobe"},
 }
 
 

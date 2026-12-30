@@ -1,8 +1,7 @@
 """One commit of each dependency: required, locked, installed and imported.
 
-adbwire, adbguest and uiprobe are each fetched from their own repository at the
-commit that pyproject.toml pins. uiprobe's distribution holds the package
-stateset too.
+adbwire, adbguest, stateset and uiprobe are each fetched from their own
+repository at the commit that pyproject.toml pins.
 """
 
 from __future__ import annotations
@@ -31,12 +30,12 @@ if TYPE_CHECKING:
     from types import ModuleType
 
 ROOT = Path(__file__).resolve().parent.parent
-NAMES = ("adbguest", "adbwire", "uiprobe")
+NAMES = ("adbguest", "adbwire", "stateset", "uiprobe")
 # Each imported package, with the distribution that holds it.
 IMPORTED = [
     (adbguest, "adbguest"),
     (adbwire, "adbwire"),
-    (stateset, "uiprobe"),
+    (stateset, "stateset"),
     (uiprobe, "uiprobe"),
 ]
 IDS = [package.__name__ for package, _ in IMPORTED]
@@ -93,7 +92,7 @@ def test_the_installed_one_is_of_the_required_commit(name: str) -> None:
     assert source["vcs_info"]["commit_id"] == pinned()[name]
 
 
-@pytest.mark.parametrize("package", [adbguest, adbwire, uiprobe], ids=NAMES)
+@pytest.mark.parametrize("package", [adbguest, adbwire, stateset, uiprobe], ids=NAMES)
 def test_the_installed_one_has_the_locked_version(package: ModuleType) -> None:
     name = package.__name__
     version = locked()[name]["version"]
