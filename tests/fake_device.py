@@ -1,4 +1,4 @@
-# Copied from NekoBend/uiprobe, tests/fake_device.py, commit 9f8853e4c398000160940ff5eb40dc8a8435f98b.
+# Copied from NekoBend/uiprobe, tests/fake_device.py, commit c30b6428c6f9ca881b51fdb48e15cc156665113b.
 """A scripted fake Android device that keeps state on top of `FakeAdbServer`.
 
 Screens are described compactly (`Screen` holding `El` elements) and rendered
@@ -32,9 +32,9 @@ and where the keyboard sits on screen are assumptions, as is the API level
 empty output (only API 24 and 36 are captured). ``am start`` of a component
 whose app already has screens on the stack resumes the app's top screen:
 assumed, not captured. The outputs of ``cmd package resolve-activity`` and
-``am start -W`` follow the captures in tests/stateset/data/launch (API 24 and 36
-emulators, a Samsung API 36 phone); API 25 to 35 are assumed to print the API
-24 shape of ``am start -W``.
+``am start -W`` follow captures that are kept with the tests of stateset, the tool
+that starts apps (API 24 and 36 emulators, a Samsung API 36 phone); API 25 to 35
+are assumed to print the API 24 shape of ``am start -W``.
 """
 
 from __future__ import annotations
@@ -49,7 +49,6 @@ from fnmatch import fnmatchcase
 from types import MappingProxyType
 from typing import TYPE_CHECKING
 
-from adbguest.clipjar import DEVICE_JAR
 from adbwire.select import IDENTITY_COMMAND
 from tests.adbwire.fake_adb_server import Reset
 
@@ -58,6 +57,9 @@ if TYPE_CHECKING:
 
     from tests.adbwire.fake_adb_server import FakeAdbServer, Matcher, Response, Stream
 
+# Where the clipboard helper's jar goes on the device: `adbguest.clipjar.DEVICE_JAR`,
+# written out, as uiprobe does not depend on adbguest.
+DEVICE_JAR = "/data/local/tmp/uiprobe-clip.jar"
 KEYBOARD_PACKAGE = "com.google.android.inputmethod.latin"
 PERMISSION_PACKAGE = "com.google.android.permissioncontroller"
 DUMP_OK = "UI hierchary dumped to: {}\n"
@@ -77,7 +79,7 @@ RESOLVE_INFO = (
 RESOLVE_NONE = "No activity found\n"
 # ``am start -W -a android.intent.action.MAIN -c
 # android.intent.category.LAUNCHER -n CMP``, captured on API 24 and 36
-# emulators and a Samsung API 36 phone (tests/stateset/data/launch). The component is
+# emulators and a Samsung API 36 phone (kept with stateset's tests). The component is
 # echoed in its short form; assumed, not captured: also when it was given in
 # full (``Intent.toShortString`` prints the short form).
 AM_START_STARTING = (
@@ -682,7 +684,7 @@ class FakeAndroid:
             wheel: The device lists the wheel scroll in the usage of `input`
                 and admits the crawl's wheel input (`WHEEL_ALLOWED`); a wheel
                 turn at a point inside a screen's list moves the list.
-            clipboard: The device takes the clipboard helper (`adbguest.clipjar`):
+            clipboard: The device takes the clipboard helper of adbguest:
                 a file pushed through ``sync:``, the helper run with
                 ``exec:``, ``rm -f`` of its jar, and a paste key that puts the
                 clipboard into the focused EditText of the screen showing. See
@@ -1358,7 +1360,7 @@ class FakeAndroid:
         pattern. The first branch of the second case statement whose patterns
         match runs; its statements are ``echo`` (``$sdk`` replaced), ``cmd
         ...`` (see `_vibrate`) and ``echo uiprobe-exit:$?``. This models the
-        shell; tests/stateset/test_vibrate.py also runs the script in one.
+        shell; the tests of stateset, which sends the script, also run it in one.
         """
         printed, read_status = self.sdk_getprop or (
             self.props.get("ro.build.version.sdk", "") + "\n",

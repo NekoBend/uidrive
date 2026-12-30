@@ -31,13 +31,18 @@ More in [docs/safety.md](docs/safety.md).
 
 - Python 3.12 or newer.
 - `adb` from the Android SDK Platform-Tools, and a device or emulator that adb can see.
-- Three Python dependencies: [uiprobe](https://github.com/NekoBend/uiprobe) (reads the screen; it also holds the package `stateset`, which sets the device clipboard), [adbwire](https://github.com/NekoBend/adbwire) (talks to the adb server) and [adbguest](https://github.com/NekoBend/adbguest) (builds the clipboard helper). They use only the standard library and each other. They are fetched from GitHub, with `git`, when uidrive is installed.
+- Four Python dependencies: [uiprobe](https://github.com/NekoBend/uiprobe) (reads the screen), [stateset](https://github.com/NekoBend/stateset) (sets the device clipboard), [adbwire](https://github.com/NekoBend/adbwire) (talks to the adb server) and [adbguest](https://github.com/NekoBend/adbguest) (builds the clipboard helper). They use only the standard library and each other. They are fetched from GitHub, with `git`, when uidrive is installed.
 
 CI tests uidrive on Linux and Windows with Python 3.12, 3.13 and 3.14. macOS is not tested in CI yet.
 
 ## Installation
 
-**If you have an older uiprobe, uninstall it first.** Older versions of uiprobe contain uidrive, its command included, and the two would claim the same files. Use the way in which it was installed: `pip uninstall uiprobe` in that environment, or `uv tool uninstall uiprobe`. With pip, uninstall adbwire and adbguest too if they are there. The other commands of that uiprobe go away with it: `uiprobe`, `stateset` and, in the oldest versions, `uicrawl`. With pip, uidrive brings a uiprobe of its own with the commands `uiprobe` and `stateset`; what else you need, install again from [uiprobe](https://github.com/NekoBend/uiprobe#installation) or [uicrawl](https://github.com/NekoBend/uicrawl).
+**If you have an older uiprobe or uidrive, uninstall both first.** Older versions of uiprobe contain `stateset`, and still older ones uidrive too. Two packages would then claim the same files, and all of these versions have the same version number.
+
+- With pip, use a new environment, or run `pip uninstall uidrive uiprobe stateset adbwire adbguest` first (and `uicrawl` if it is there).
+- With uv, run `uv tool uninstall uidrive` and `uv tool uninstall uiprobe`; an answer that one is not installed is fine.
+
+The commands of the old uiprobe go away with it. Install again what you use: [uiprobe](https://github.com/NekoBend/uiprobe#installation), [stateset](https://github.com/NekoBend/stateset#installation) or [uicrawl](https://github.com/NekoBend/uicrawl). With pip, uidrive brings the commands `uiprobe` and `stateset` along; `uv tool install` gives only `uidrive`.
 
 From the GitHub repository:
 
@@ -51,7 +56,7 @@ or, to install the command in an environment of its own:
 uv tool install git+https://github.com/NekoBend/uidrive.git
 ```
 
-If uidrive was installed over an older uiprobe with pip, files can be missing although `pip check` finds nothing wrong: a command then fails with `No module named` and the name of one of the packages. Uninstall all of them (`pip uninstall uidrive uiprobe adbwire adbguest`, and `uicrawl` if it is there) and install again what you use.
+If uidrive was installed over an older version, files can be missing although `pip check` finds nothing wrong: a command then fails with `No module named` and the name of one of the packages. Uninstall all of them as above, and install again.
 
 ## Quick start
 
@@ -101,7 +106,7 @@ uv run pytest
 
 The tests need no device and no adb: they use a fake adb server on a loopback port, and a guard makes a test fail that reaches another address or starts another program. `tests/adbwire/`, `tests/conftest.py`, `tests/fake_device.py`, `tests/pin_requests.py` and `tests/test_pin_requests.py` are copies; the first line of each names the repository, the file and the commit it comes from. Change such a file there first, then copy it.
 
-`pyproject.toml` names the full commit of each dependency. The commits of adbwire and adbguest must be the ones that uiprobe names, or `uv lock` finds two addresses for one package.
+`pyproject.toml` names the full commit of each dependency. stateset names uiprobe, adbwire and adbguest too, and uiprobe names adbwire: each commit must be the same in all of them, or `uv lock` finds two addresses for one package.
 
 The code was first written in the [uiprobe](https://github.com/NekoBend/uiprobe) repository. A commit that comes from there names the one it was taken from.
 

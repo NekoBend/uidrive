@@ -1,4 +1,4 @@
-# Copied from NekoBend/uiprobe, tests/test_pin_requests.py, commit 9f8853e4c398000160940ff5eb40dc8a8435f98b.
+# Copied from NekoBend/uiprobe, tests/test_pin_requests.py, commit c30b6428c6f9ca881b51fdb48e15cc156665113b.
 """`violations` finds what a pinned device must not be asked."""
 
 from __future__ import annotations
