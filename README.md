@@ -9,11 +9,9 @@ Send taps, swipes, keys and text to an Android device or emulator over `adb`, fr
 ```console
 $ uidrive -s emulator-5554 tap --id email
 tapped e3 EditText id=email hint="メールアドレス" [tap] at 540,660
-$ uidrive -s emulator-5554 type user@example.com
-typed 16 characters
+$ uidrive -s emulator-5554 key back
+pressed key KEYCODE_BACK
 ```
-
-`type` writes into whatever field has the focus, so look at the screen after the tap.
 
 - **By name:** say which element you mean, by its text, id or description. [uiprobe](https://github.com/NekoBend/uiprobe) finds it on the screen.
 - **Never sent twice:** a tap, swipe or key is sent once and not repeated, not even after a lost connection.
@@ -23,7 +21,10 @@ typed 16 characters
 
 ## Installation
 
-**Is an older uiprobe or uidrive installed?** Then use a new environment, or uninstall both first and follow [these steps](docs/installation.md#installing-over-an-older-version).
+**Is an older uiprobe or uidrive installed?** Read [these steps](docs/installation.md#installing-over-an-older-version) first:
+
+- pip: use a new environment, or uninstall both and the packages that came with them.
+- `uv tool`: uninstall both.
 
 uidrive is installed from GitHub (`git` is needed). The command and the Python package, in a virtual environment:
 
@@ -51,16 +52,21 @@ uv tool install git+https://github.com/NekoBend/uidrive.git
 
 ## Examples
 
-Scroll, then go back, on the device with this serial:
+Scroll:
 
 ```console
 $ uidrive -s emulator-5554 swipe --direction up
 swiped 540,1919 -> 540,480 in 300 ms
-$ uidrive -s emulator-5554 key back
-pressed key KEYCODE_BACK
 ```
 
-Find a field, tap it and type, from Python:
+Type into the field that has the focus. Look at the screen first, to see which one it is:
+
+```console
+$ uidrive -s emulator-5554 type user@example.com
+typed 16 characters
+```
+
+Find a field, tap it and type, from Python. The text goes to the field that has the focus after the tap; nothing checks that it is this one:
 
 ```python
 from uidrive import Device
