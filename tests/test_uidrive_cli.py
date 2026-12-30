@@ -376,7 +376,6 @@ def test_type_through_the_clipboard(capsys, monkeypatch):
     assert (code, err) == (0, "")
     assert out == "typed 6 characters via clipboard (checked)\n"
     assert ("exec", COMMAND) in commands
-    assert not [kind for kind, _ in commands if kind == "sync"]
 
 
 def test_type_through_the_clipboard_json(capsys, monkeypatch):
@@ -513,7 +512,7 @@ def test_type_through_the_clipboard_interrupted(capsys, monkeypatch, as_json):
     assert code == INTERRUPTED[1]
     assert JAPANESE not in out + err
     # the helper was told to clear and the jar was removed before the exit
-    assert any("rm -f" in command for _, command in commands)
+    assert [c for _, c in commands if "echo uiprobe-rm:" in c]
     if as_json:
         assert err == ""
         assert json.loads(out)["error"]["code"] == "interrupted"

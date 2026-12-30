@@ -20,7 +20,7 @@ import pytest
 from adbguest.clipjar import DEVICE_JAR, pinned_jar
 from adbwire import adb
 from adbwire.select import IDENTITY_COMMAND
-from tests.clip_device import COMMAND, ClipAndroid
+from tests.clip_device import COMMAND, ClipAndroid, record_sends
 from tests.fake_device import El, FakeAndroid, Screen
 from tests.pin_requests import violations
 from uidrive import Device, cli
@@ -2469,8 +2469,13 @@ def test_the_boot_id_is_in_no_output(android, fake_adb, capsys):
     assert code == 0
     assert BOOT not in out + err
     assert SERIAL not in out + err
+    error = failure(capsys, fake_adb)  # the old file cannot be removed
+    assert error["details"]["step"] == "push"
+    assert BOOT not in json.dumps(error)
+    android.jar_rm_denied = False
     android.paste_limit = 3
     error = failure(capsys, fake_adb)
+    assert error["details"]["step"] == "verify"
     assert BOOT not in json.dumps(error)
 
 
@@ -2736,7 +2741,10 @@ def test_a_swap_before_the_upload_sends_no_jar_no_text_and_no_key(fake_adb, caps
     assert NEW_BOOT not in out + err
 
 
-def test_a_swap_before_the_helper_gets_its_text_sends_no_text(fake_adb, capsys):
+def test_a_swap_before_the_helper_gets_its_text_sends_no_text(
+    fake_adb, capsys, monkeypatch
+):
+    sent = record_sends(monkeypatch)
     android = swapped_device(fake_adb)
     android.clipboard = "kept"
     android.placed_hook = lambda: setattr(android, "boot_id", NEW_BOOT)
@@ -2746,7 +2754,7 @@ def test_a_swap_before_the_helper_gets_its_text_sends_no_text(fake_adb, capsys):
     assert error_of(out)["details"]["step"] == "set_clip"
     assert android.ended.wait(5)
     assert android.placed == [pinned_jar()]
-    assert JAPANESE.encode() not in b"".join(fake_adb.wire)
+    assert sent == [pinned_jar()]  # and not a byte of the text
     assert android.clipboard == "kept"  # the text never reached the helper
     assert android.clipboard_log == []
     assert not [i for i in android.inputs if i.kind == "key"]

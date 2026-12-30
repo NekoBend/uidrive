@@ -12,10 +12,13 @@ import re
 import threading
 from typing import TYPE_CHECKING, Literal
 
+from adbwire.adb import ExecStream
 from tests.fake_device import FakeAndroid
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
+
+    import pytest
 
     from tests.adbwire.fake_adb_server import FakeAdbServer, Stream, StreamHandler
     from tests.fake_device import Screen
@@ -63,6 +66,19 @@ def take(stream: Stream, count: int) -> bytes:
         stream._pending += chunk
     data, stream._pending = stream._pending[:count], stream._pending[count:]
     return data
+
+
+def record_sends(monkeypatch: pytest.MonkeyPatch) -> list[bytes]:
+    """What goes to the input of the command from now on, in order."""
+    real = ExecStream.send
+    sent: list[bytes] = []
+
+    def send(self: ExecStream, data: bytes) -> None:
+        sent.append(data)
+        real(self, data)
+
+    monkeypatch.setattr(ExecStream, "send", send)
+    return sent
 
 
 class ClipAndroid(FakeAndroid):
@@ -133,6 +149,8 @@ class ClipAndroid(FakeAndroid):
         with self._lock:  # the compiled copies of an earlier run, as in the clean-up
             if self._oat_markers() != b"uiprobe-oat:gone\n":
                 return False
+            if self.jar_rm_denied and JAR in self._files:
+                return False  # the old file could not be removed
         data = take(stream, JAR_SIZE)
         # A shorter input is a stream the client closed: nothing is started.
         if self.write_fault == "not written" or len(data) < JAR_SIZE:

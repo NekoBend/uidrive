@@ -22,7 +22,7 @@ from adbwire.errors import InputFailedError
 from adbwire.select import IDENTITY_COMMAND
 from stateset import clipboard as stateset_clipboard
 from tests.adbwire.fake_adb_server import Reset
-from tests.clip_device import COMMAND, ClipAndroid
+from tests.clip_device import COMMAND, ClipAndroid, record_sends
 from tests.fake_device import El, Screen
 from uidrive import Device
 from uidrive.clipboard import PasteInterrupted
@@ -605,6 +605,7 @@ def test_a_device_selected_after_the_time_limit_gets_no_file_and_no_text(
     # The limit is 60 seconds. It passes after the last check of the time,
     # while the server selects the device for this request.
     once_answered(fake_adb, monkeypatch, SELECTED, is_next, takes(now, 61.0))
+    sent = record_sends(monkeypatch)
     error = paste_error(device)
     assert type(error) is InputFailedError
     assert error.message == message
@@ -620,7 +621,7 @@ def test_a_device_selected_after_the_time_limit_gets_no_file_and_no_text(
     assert len(android.placed) == files
     assert "sync:" not in fake_adb.requests
     assert fake_adb.pushes == []
-    assert android.clipboard_log == []  # the helper got no text
+    assert sent == android.placed  # the file at most, and not a byte of the text
     assert (android.clipboard, android.clipboard_log) == (None, [])
     assert android.inputs == []
     assert is_cleanup(fake_adb.requests[-1])

@@ -66,7 +66,7 @@ ROUTE_LIMIT: Final = 60.0
 """Seconds the whole paste route may take, from the first request to the check."""
 
 PASTE_WINDOW: Final = 10.0
-"""Seconds from the helper's ``ok`` to the end of the paste key.
+"""Seconds from sending the text to the helper to the end of the paste key.
 
 A helper that keeps running tries to clear the clipboard on its own about 15
 seconds after it set it (a fixed value of the pinned jar), so the key must be
@@ -75,12 +75,12 @@ stop the helper when the adb connection closes, and the text then stays.
 """
 
 KEY_AFTER_DUMP: Final = 3.0
-"""Most seconds from the end of the dump right before the key to the key.
+"""Most seconds from just before the dump that precedes the key to the key.
 
-The reads that follow that dump (the window again, the activity) take well
-under a second on an adb connection, and the key's own handshake about as
-much; three seconds leaves room for a slow device and still bounds how old
-the screen the check rests on can be when the key is handled.
+The dump itself counts. The reads that follow it (the window again, the
+activity) take well under a second on an adb connection, and the key's own
+handshake about as much; three seconds leaves room for a slow device and still
+bounds how old the screen the check rests on can be when the key is written.
 """
 
 EDIT_TEXT: Final = "android.widget.EditText"
@@ -466,7 +466,7 @@ class _ClipboardMixin(_SendState, _ClipboardSetMixin):
 
         The whole route runs on the pinned transport (`pin_transport` is
         called first), under one absolute time limit (`ROUTE_LIMIT`), with the
-        key due within `PASTE_WINDOW` seconds of the helper's ``ok``.
+        key due within `PASTE_WINDOW` seconds of sending the text to the helper.
 
         It sends nothing unless all of these hold in the first reads: `package`
         is the app in front and owns the window with focus, exactly one element
@@ -483,7 +483,8 @@ class _ClipboardMixin(_SendState, _ClipboardSetMixin):
         run with ``app_process`` by one command. It is removed by the helper
         itself and again by uiprobe (``rm -f``, then a check that it is gone,
         through the pin check). The text goes to the helper on its input
-        through the adb connection: it is in no command and no file.
+        through the adb connection: no command and no file carries it there.
+        The dump after the paste can hold it, as it is on the screen then.
 
         Returns:
             A `PasteResult`. ``jar_removed`` False means the removal of the
@@ -501,28 +502,32 @@ class _ClipboardMixin(_SendState, _ClipboardSetMixin):
                 ``details["reason"]`` is ``other_app_in_front``,
                 ``no_focused_field``, ``several_focused_fields``,
                 ``password_field``, ``foreground_unknown``,
-                ``system_ui_in_front`` or, right before the key,
-                ``focus_changed``. ``details["package_from"]`` is ``given`` or
+                ``system_ui_in_front``, ``activity_unknown``,
+                ``field_not_unique`` or, right before the key only,
+                ``focus_changed`` or ``screen_changed``. With a ``step`` the
+                clipboard was set already. ``details["package_from"]`` is ``given`` or
                 ``foreground``, next to ``details["package"]`` (which
                 ``foreground_unknown`` does not have).
-            InputFailedError: ``details["step"]`` is ``build``, ``push``,
-                ``set_clip``, ``paste``, ``clear`` or ``verify`` and
-                ``details["reason"]`` says why. ``text_cut`` (with
-                ``sent_length`` and ``shown_length``) means the field kept only
-                the first part of the text, ``text_differs`` that it shows
-                something else, ``not_verified`` that the dump cannot settle it,
-                ``deadline`` that a time limit passed.
+            InputFailedError: ``details["step"]`` is ``guard``, ``build``,
+                ``push``, ``set_clip``, ``paste``, ``clear`` or ``verify`` (and
+                missing for ``no_boot_id``) and ``details["reason"]`` says why.
+                ``text_cut`` (with ``sent_length`` and ``shown_length``) means
+                the field kept only the first part of the text,
+                ``text_differs`` that it shows something else, ``not_verified``
+                that the dump cannot settle it, ``deadline`` that a time limit
+                passed.
             DumpError, AdbError, AdbServerUnavailableError, DeviceNotFoundError,
             DeviceOfflineError, DeviceUnauthorizedError: With a fixed message
                 from a closed list, never what the device or adb said, and no
                 cause or context.
-            PasteInterrupted: (a `KeyboardInterrupt`) after something was sent.
+            PasteInterrupted: (a `KeyboardInterrupt`) once the command that starts
+                the helper was begun.
 
         ``details["clip_cleared"]`` is True only when the helper said it
         cleared the clipboard; ``details["clip_may_hold_text"]`` is True in
         every other case after the text was sent. ``details["jar_may_remain"]``
         is True when the jar's removal was not confirmed, or could not be sent.
-        The first three exceptions are raised before anything is sent. No error
+        `TypeError` and `ValueError` are raised before anything is sent. No error
         and no output holds the text.
         """
         try:
