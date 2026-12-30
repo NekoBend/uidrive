@@ -78,6 +78,7 @@ TESTS_ONLY = {
     "adbwire.adb": "_send_request",
     "adbwire.pin": "_PinMixin _class_floor",
     "stateset.apps": "_AppsMixin",
+    "stateset.cli": "_HANDLERS",
     "stateset.clipboard": "_monotonic",
     "stateset.vibrate": "_VibrateMixin",
     "uiprobe._clishared": "_error_object",
@@ -158,33 +159,45 @@ def _private_names(source: str) -> set[tuple[str, str]]:
 
 
 def _imports(scope: ast.AST) -> tuple[dict[str, str], set[tuple[str, str]]]:
-    """The modules that the from-imports in `scope` name (empty for one that is
-    none of a dependency), and the private names that they import."""
+    """The modules that the imports in `scope` name, by the name or the dotted
+    path that reaches them (empty for one that is none of a dependency), and the
+    private names that from-imports take."""
     modules: dict[str, str] = {}
     found: set[tuple[str, str]] = set()
     for node in ast.walk(scope):
-        if not isinstance(node, ast.ImportFrom) or node.level or not node.module:
-            continue
-        ours = node.module.split(".")[0] in DEPENDENCIES
-        for alias in node.names:
-            full = f"{node.module}.{alias.name}"
-            module = ours and _is_module(full)
-            modules[alias.asname or alias.name] = full if module else ""
-            if ours and not module and _private(alias.name):
-                found.add((node.module, alias.name))
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                ours = alias.name.split(".")[0] in DEPENDENCIES
+                modules[alias.asname or alias.name] = alias.name if ours else ""
+        elif isinstance(node, ast.ImportFrom) and not node.level and node.module:
+            ours = node.module.split(".")[0] in DEPENDENCIES
+            for alias in node.names:
+                full = f"{node.module}.{alias.name}"
+                module = ours and _is_module(full)
+                modules[alias.asname or alias.name] = full if module else ""
+                if ours and not module and _private(alias.name):
+                    found.add((node.module, alias.name))
     return modules, found
+
+
+def _dotted(node: ast.AST) -> str:
+    """The path that `node` writes, such as ``stateset.cli``, or nothing."""
+    if isinstance(node, ast.Attribute):
+        owner = _dotted(node.value)
+        return f"{owner}.{node.attr}" if owner else ""
+    return node.id if isinstance(node, ast.Name) else ""
 
 
 def _through_modules(scope: ast.AST, modules: dict[str, str]) -> set[tuple[str, str]]:
     found: set[tuple[str, str]] = set()
     for node in ast.walk(scope):
-        if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
-            owner, name = node.value.id, node.attr
+        if isinstance(node, ast.Attribute):
+            owner, name = _dotted(node.value), node.attr
         elif isinstance(node, ast.Call) and len(node.args) > 1:
             first, second = node.args[:2]
-            if not isinstance(first, ast.Name) or not isinstance(second, ast.Constant):
+            if not isinstance(second, ast.Constant):
                 continue
-            owner, name = first.id, str(second.value)
+            owner, name = _dotted(first), str(second.value)
         else:
             continue
         if modules.get(owner) and _private(name):
@@ -224,6 +237,10 @@ def test_the_private_names_that_only_the_tests_use_are_listed() -> None:
         ("from adbwire.pin import _PinMixin", ("adbwire.pin", "_PinMixin")),
         ("from adbwire import pin\npin._x", ("adbwire.pin", "_x")),
         ("from adbwire import pin as p\nm.setattr(p, '_x', 1)", ("adbwire.pin", "_x")),
+        ("import adbwire.pin\nadbwire.pin._x", ("adbwire.pin", "_x")),
+        ("import adbwire.pin as p\np._x", ("adbwire.pin", "_x")),
+        ("import adbwire.pin\nm.setattr(adbwire.pin, '_x', 1)", ("adbwire.pin", "_x")),
+        ("import uidrive.cli\nuidrive.cli._HANDLERS", None),
         ("from adbwire import pin\npin.REPIN_WAIT", None),
         ("from uidrive import cli\ncli._HANDLERS", None),
     ],
