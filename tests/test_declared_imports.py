@@ -2,8 +2,8 @@
 a dependency that pyproject.toml declares, and each declared one is imported.
 
 Every import statement counts, at the top of a module, inside a function or
-for type checking only, by its top-level name. The commit of each dependency
-is a full one (tests/test_installed_dependencies.py compares it with `uv.lock`
+for type checking only, by its top-level name. Each dependency is named by a full
+commit or a tag (tests/test_installed_dependencies.py compares it with `uv.lock`
 and with what is installed).
 """
 
@@ -22,7 +22,7 @@ PYPROJECT = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
 SOURCES = sorted((ROOT / "src" / "uidrive").rglob("*.py"))
 PINNED = re.compile(
     r"(?P<name>[a-z]+) @ git\+https://github\.com/NekoBend/(?P=name)\.git"
-    r"@(?P<commit>[0-9a-f]{40})"
+    r"@(?P<ref>[0-9a-f]{40}|v[0-9][0-9a-z.]*)"
 )
 # The packages of each distribution that uidrive uses.
 PACKAGES = {
@@ -33,14 +33,33 @@ PACKAGES = {
 }
 
 
-def pinned() -> dict[str, str]:
-    """Return the commit of each dependency, by the name of its distribution."""
+def required() -> dict[str, str]:
+    """Return what pyproject.toml asks of each dependency, by the name of its
+    distribution: a full commit, or the tag of a version."""
     found = {}
     for requirement in PYPROJECT["project"]["dependencies"]:
         match = PINNED.fullmatch(requirement)
         assert match, requirement
-        found[match["name"]] = match["commit"]
+        found[match["name"]] = match["ref"]
     return found
+
+
+def pinned() -> dict[str, str]:
+    """Return the commit of each dependency, by the name of its distribution.
+
+    For a tag it is the commit that the tag named when uv.lock was written.
+    """
+    lock = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))
+    sources = {package["name"]: package["source"] for package in lock["package"]}
+    versions = {package["name"]: package["version"] for package in lock["package"]}
+    commits = {}
+    for name, ref in required().items():
+        locked = sources[name]["git"].rpartition("#")[2]
+        commits[name] = locked if ref.startswith("v") else ref
+        # The tag of a version and the version that was locked go together.
+        assert not ref.startswith("v") or ref == f"v{versions[name]}", name
+        assert re.fullmatch("[0-9a-f]{40}", commits[name]), name
+    return commits
 
 
 def top_level_imports(source: str) -> set[str]:

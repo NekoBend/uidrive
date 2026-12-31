@@ -16,7 +16,7 @@ These files are copies; the first line of each names the repository, the file an
 
 ## The pinned commits
 
-`pyproject.toml` names the full commit of each dependency. stateset names uiprobe, adbwire and adbguest too, and uiprobe names adbwire: each commit must be the same in all of them, or `uv lock` finds two addresses for one package.
+`pyproject.toml` names the full commit of each dependency, or the tag of a version; `uv.lock` holds the commit that the tag named. stateset names uiprobe, adbwire and adbguest too, and uiprobe names adbwire: each must be named the same way in all of them, or `uv lock` finds two addresses for one package.
 
 ## The history
 

@@ -374,7 +374,7 @@ UNKNOWN_DISPLAY = "the display size is unknown (wm size could not be read)"
 WM_SIZE_OK = b"Physical size: 320x640\n"
 
 
-UIAUTOMATOR_DUMP = re.compile(r"^uiautomator dump ")
+UIAUTOMATOR_DUMP = re.compile(r"^mkdir -m 700 \S+ && uiautomator dump ")
 
 
 def _scroll_refused_without_input(android, fake_adb, call):

@@ -1,7 +1,8 @@
 """One commit of each dependency: required, locked, installed and imported.
 
 adbwire, adbguest, stateset and uiprobe are each fetched from their own
-repository at the commit that pyproject.toml pins.
+repository, at the commit or the tag of a version that pyproject.toml names.
+uv.lock says which commit a tag named when it was locked.
 """
 
 from __future__ import annotations
@@ -24,7 +25,7 @@ import adbwire
 import stateset
 import uiprobe
 
-from .test_declared_imports import PACKAGES, pinned
+from .test_declared_imports import PACKAGES, pinned, required
 
 if TYPE_CHECKING:
     from types import ModuleType
@@ -67,18 +68,18 @@ def test_the_lock_holds_the_required_commits() -> None:
         if "git" in package["source"]
     }
     assert sources == {
-        name: {"git": f"{_address(name)}?rev={commit}#{commit}"}
-        for name, commit in pinned().items()
+        name: {"git": f"{_address(name)}?rev={ref}#{pinned()[name]}"}
+        for name, ref in required().items()
     }
 
 
 def test_the_lock_says_that_uidrive_needs_them() -> None:
     uidrive = locked()["uidrive"]
     assert sorted(entry["name"] for entry in uidrive["dependencies"]) == list(NAMES)
-    required = uidrive["metadata"]["requires-dist"]
-    assert sorted(required, key=lambda entry: entry["name"]) == [
-        {"name": name, "git": f"{_address(name)}?rev={commit}"}
-        for name, commit in sorted(pinned().items())
+    needs = uidrive["metadata"]["requires-dist"]
+    assert sorted(needs, key=lambda entry: entry["name"]) == [
+        {"name": name, "git": f"{_address(name)}?rev={ref}"}
+        for name, ref in sorted(required().items())
     ]
 
 

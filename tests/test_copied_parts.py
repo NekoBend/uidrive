@@ -1,8 +1,9 @@
 """The copied test parts name the repository, the file and the commit they are from.
 
 The commit of a part from adbwire or uiprobe is the one that pyproject.toml
-pins, so a new pin asks for new copies. Whether the text of a copy is the one
-of that commit cannot be seen here. No test and no part imports uicrawl.
+pins, or that uv.lock holds for a tag, so a new pin asks for new copies. Whether
+the text of a copy is the one of that commit cannot be seen here. No test and no
+part imports uicrawl.
 """
 
 from __future__ import annotations

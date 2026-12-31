@@ -387,7 +387,8 @@ def test_a_connection_lost_for_a_moment_before_the_key_sends_no_key(
     # The connection breaks while the second dump's file is removed. That
     # failure is ignored and the device is found again under its old number.
     def lose_the_next_removal() -> None:
-        android.override(re.compile(r"^rm -f \S+/uiprobe-[0-9a-f]+\.xml$"), Reset())
+        removal = r"^rm -f (\S+/uiprobe-[0-9a-f]+)/screen\.xml; rmdir \1$"
+        android.override(re.compile(removal), Reset())
 
     android.dump_hooks[2] = lose_the_next_removal
     assert_connection_changed(paste_error(device))
@@ -525,7 +526,7 @@ def text_proof_is_next(services: Sequence[str]) -> bool:
 def key_is_next(services: Sequence[str]) -> bool:
     """The second check is over: after its dump come the two reads of the
     window, and the read of the activity."""
-    dumps = [r for r in services if r.startswith("shell:uiautomator dump ")]
+    dumps = [r for r in services if " && uiautomator dump " in r]
     return len(dumps) == 2 and services[-2:] == [READ, READ]
 
 
