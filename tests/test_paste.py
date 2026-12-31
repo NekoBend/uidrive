@@ -156,12 +156,15 @@ def test_the_happy_path_sends_this_sequence(device, android, fake_adb):
     selects = {r for r in seen if r.startswith("host:transport")}
     assert selects == {"host:transport-id:7"}
     services = [r for r in seen if r.split(":")[0] in {"shell", "exec", "sync"}]
-    dump = "/data/local/tmp/uiprobe-<id>.xml"
+    folder = "/data/local/tmp/uiprobe-<id>"
+    dump = f"{folder}/screen.xml"
     dumpsys = "shell:dumpsys window"
     windows = [dumpsys, "shell:dumpsys window windows", dumpsys]
     one_dump = [
-        f"shell:uiautomator dump {dump}", f"exec:cat {dump}", f"shell:rm -f {dump}"
-    ]  # fmt: skip
+        f"shell:mkdir -m 700 {folder} && uiautomator dump {dump}",
+        f"exec:cat {dump}",
+        f"shell:rm -f {dump}; rmdir {folder}",
+    ]
     looking = [*windows, *one_dump, *windows, dumpsys]  # window, dump, window, activity
     ident = (
         "shell:getprop ro.kernel.qemu; getprop ro.serialno;"
@@ -2519,8 +2522,8 @@ def test_a_slow_unlink_of_the_dump_file_does_not_hide_a_stale_screen(
     real = type(device)._shell
 
     def shell(self, command, *, read_only=False):
-        dump_file = command.startswith("rm -f /data/local/tmp/uiprobe-")
-        if dump_file and command.endswith(".xml") and android.dumps == 2:
+        dump_file = "/screen.xml; rmdir /data/local/tmp/uiprobe-" in command
+        if dump_file and android.dumps == 2:
             now[0] += 8.0  # the dump right before the key
         return real(self, command, read_only=read_only)
 
@@ -2870,7 +2873,7 @@ def test_nothing_but_the_key_follows_the_final_comparison(device, fake_adb):
     assert services[key - 1] == "shell:dumpsys window"
     # the proof (an identity read) comes before the final dump, not after it
     final_dump = max(
-        i for i, r in enumerate(services[:key]) if r.startswith("shell:uiautomator")
+        i for i, r in enumerate(services[:key]) if " && uiautomator dump " in r
     )
     proofs = [i for i, r in enumerate(services[:key]) if r.startswith("shell:getprop")]
     assert proofs[-1] < final_dump

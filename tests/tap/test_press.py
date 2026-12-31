@@ -42,12 +42,13 @@ def test_cli_tap_by_text_sends_exactly_the_commands_it_needs(capsys, fake_adb):
     assert (code, err) == (0, "")
     commands = _commands(fake_adb)
     assert [c.split(" ")[0] for c in commands] == [
-        "uiautomator",
+        "mkdir",
         "cat",
         "rm",
         "wm",
         "input",
     ]
+    assert " && uiautomator dump " in commands[0]
     assert commands[3] == "wm size"
     assert commands[4] == TAP_COMMAND
     assert not any(c.startswith(("dumpsys window", "getprop")) for c in commands)

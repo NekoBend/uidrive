@@ -167,7 +167,7 @@ def test_tap_with_an_element_of_another_device_is_a_value_error(
 
 def test_a_failed_dump_keeps_the_previous_screen_as_the_latest(device, android):
     screen = device.dump()
-    android.override(re.compile(r"^uiautomator dump"), b"error\n")
+    android.override(re.compile(r"^mkdir -m 700 \S+ && uiautomator dump "), b"error\n")
     with pytest.raises(UiprobeError):
         device.dump()
     assert device.tap(element(screen, "Login")) == (80, 35)
