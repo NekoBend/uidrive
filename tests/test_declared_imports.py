@@ -2,8 +2,8 @@
 a dependency that pyproject.toml declares, and each declared one is imported.
 
 Every import statement counts, at the top of a module, inside a function or
-for type checking only, by its top-level name. The commit of each dependency
-is a full one (tests/test_installed_dependencies.py compares it with `uv.lock`
+for type checking only, by its top-level name. Each dependency is named by a full
+commit or a tag (tests/test_installed_dependencies.py compares it with `uv.lock`
 and with what is installed).
 """
 
@@ -51,10 +51,13 @@ def pinned() -> dict[str, str]:
     """
     lock = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))
     sources = {package["name"]: package["source"] for package in lock["package"]}
+    versions = {package["name"]: package["version"] for package in lock["package"]}
     commits = {}
     for name, ref in required().items():
         locked = sources[name]["git"].rpartition("#")[2]
         commits[name] = locked if ref.startswith("v") else ref
+        # The tag of a version and the version that was locked go together.
+        assert not ref.startswith("v") or ref == f"v{versions[name]}", name
         assert re.fullmatch("[0-9a-f]{40}", commits[name]), name
     return commits
 
