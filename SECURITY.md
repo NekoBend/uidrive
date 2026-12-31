@@ -14,6 +14,26 @@ The output of a command can hold text from the screen, which may include persona
 
 uidrive is alpha software, and no version is tagged yet. Only the latest commit on the `main` branch is supported.
 
+## Fixed weaknesses
+
+### Another app on the device could have changed the clipboard helper before it started
+
+Fixed on 2026-12-31. The helper is used only to paste text through the device clipboard: `uidrive type --via clipboard`, in older versions `uiprobe type --via clipboard`, and `Device.paste_text()` in Python.
+
+| Package | Affected | Fixed |
+| --- | --- | --- |
+| uidrive | commits before [`8b34d4e`](https://github.com/NekoBend/uidrive/commit/8b34d4e36dae269a9ce725304ab504538555a816) | from `8b34d4e`, which takes stateset from `369c753` |
+| uiprobe | from [`8258ac0`](https://github.com/NekoBend/uiprobe/commit/8258ac03efbfcca130efe104505999ab271ea8ba) (2026-12-08) to before [`c30b642`](https://github.com/NekoBend/uiprobe/commit/c30b6428c6f9ca881b51fdb48e15cc156665113b), while it held one of the two commands | from `c30b642`, which does not contain it |
+
+- **What to do:** install uidrive anew, by the steps for [an older version](docs/installation.md#installing-over-an-older-version). An upgrade alone can leave the old packages in place, because they share one version number. Until then, do not paste through the clipboard.
+- **If you tried to paste a password or a token** with an affected version, on a device with an app that you do not trust: change or revoke it, even if the paste failed. A new installation cannot undo that the text may have been read.
+- **What was wrong:** the helper's file was sent to a fixed place on the device, and a second request started it. The transfer asked for mode 600, but on emulators with API 24, 36 and 37 the file had mode 666: by these rights, another app that knows the name could change it.
+- **What could happen:** an app that put its own code there in time could have run it as Android's shell user, who may do more than an app, and could have read the text to paste. This holds for a paste that ended with an error too: the helper can have been started, and have the text, before the error.
+- **What is known:** this was found by looking at the rights of the file and, for API 36 and 37, at Android's access rules, which did not seem to prevent it. For API 24 only the rights of the file were looked at. It was not tried with an app.
+- **What it does now:** one command writes the helper to a new file that only its owner can open, and starts it. When copies of an earlier run may be left or the file cannot be written, the helper does not start ([details](docs/commands.md#type---via-clipboard)).
+
+The code that starts the helper is in stateset; [its changelog](https://github.com/NekoBend/stateset/blob/main/CHANGELOG.md#security) describes the weakness too.
+
 ## What counts as a vulnerability
 
 Any way to make uidrive break a safety, network or privacy rule that its documentation states is a vulnerability. For example:
