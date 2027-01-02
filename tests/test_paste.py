@@ -8,6 +8,7 @@ removal of the jar, and nothing else beyond what a dump and a key need.
 
 from __future__ import annotations
 
+import codecs
 import io
 import json
 import re
@@ -24,7 +25,8 @@ from tests.clip_device import COMMAND, ClipAndroid, record_sends
 from tests.fake_device import El, FakeAndroid, Screen
 from tests.pin_requests import violations
 from uidrive import Device, cli
-from uiprobe._clishared import EXIT_CODES, _error_object
+from uidrive.cli import commands
+from uiprobe._clishared import EXIT_CODES, _error_object, _UsageError
 from uiprobe.errors import DeviceNotFoundError, UiprobeError
 
 SERIAL = "emulator-5554"
@@ -1507,6 +1509,42 @@ def test_bad_text_from_a_standard_input_without_bytes_is_a_usage_error(
 
 
 @pytest.mark.usefixtures("android")
+def test_a_standard_input_that_fails_to_decode_does_not_show_its_text(
+    fake_adb, capsys, monkeypatch
+):
+    # A reader without `buffer` decodes while it is read; its error holds the text.
+    reader = codecs.getreader("utf-8")(io.BytesIO(b"secret\xff"))
+    monkeypatch.setattr(sys, "stdin", reader)
+    with pytest.raises(_UsageError) as caught:
+        commands._stdin_text()
+    assert caught.value.__cause__ is None
+    assert caught.value.__context__ is None
+
+    reader = codecs.getreader("utf-8")(io.BytesIO(b"secret\xff"))
+    monkeypatch.setattr(sys, "stdin", reader)
+    code, out, err = run_cli(capsys, fake_adb, "--json", *STDIN_ARGV)
+    assert code == 2
+    message = "the text on standard input is not valid UTF-8"
+    assert error_of(out)["message"] == message
+    assert "secret" not in out + err
+    assert fake_adb.requests == []
+
+
+@pytest.mark.parametrize("has_bytes", [True, False])
+def test_the_longest_text_from_standard_input_is_taken(
+    android, fake_adb, capsys, monkeypatch, has_bytes
+):
+    text = "\U0001f600" * 1000
+    if has_bytes:
+        stdin_text(monkeypatch, text.encode() + b"\r\n")
+    else:
+        monkeypatch.setattr(sys, "stdin", io.StringIO(text + "\r\n", newline=""))
+    code, _out, _ = run_cli(capsys, fake_adb, *STDIN_ARGV)
+    assert code == 0
+    assert shown(android) == text
+
+
+@pytest.mark.usefixtures("android")
 def test_text_from_standard_input_is_in_no_argument(fake_adb, capsys, monkeypatch):
     stdin_text(monkeypatch, JAPANESE.encode())
     run_cli(capsys, fake_adb, *STDIN_ARGV)
@@ -2827,7 +2865,6 @@ def test_an_unreadable_boot_id_stops_the_step(fake_adb, capsys):
 
 def test_invalid_utf8_on_stdin_is_a_usage_error_without_context(monkeypatch):
     from uidrive.cli.commands import _stdin_text
-    from uiprobe._clishared import _UsageError
 
     stdin_text(monkeypatch, b"ab\xff\xfecd")
     with pytest.raises(_UsageError) as caught:
