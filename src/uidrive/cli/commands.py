@@ -286,13 +286,19 @@ def _cmd_key(args: argparse.Namespace) -> int:
 
 
 def _stdin_text() -> str:
-    """Read the text for ``type --text-stdin``: UTF-8, one final newline dropped."""
-    limit = CLIPBOARD_TEXT_LIMIT * 4 + 8  # bytes: 1000 characters at most
+    """Read the text for ``type --text-stdin``: UTF-8, one final newline dropped.
+
+    A program that runs the command in its own process can have put a stream of
+    text without bytes below it (`io.StringIO`) there: its text is taken as it is.
+    """
+    # bytes: 1000 characters at most (a stream of text counts characters, and
+    # the exact limit is checked later, for both)
+    limit = CLIPBOARD_TEXT_LIMIT * 4 + 8
     stream = sys.stdin
     if stream is None:
         msg = "--text-stdin needs standard input, and there is none"
         raise _UsageError(msg)
-    raw = stream.buffer.read(limit + 1)
+    raw: bytes | str = getattr(stream, "buffer", stream).read(limit + 1)
     if len(raw) > limit:
         msg = (
             f"the text on standard input has more than {CLIPBOARD_TEXT_LIMIT}"
@@ -300,8 +306,11 @@ def _stdin_text() -> str:
         )
         raise _UsageError(msg)
     text: str | None = None
-    with contextlib.suppress(UnicodeDecodeError):
-        text = raw.decode("utf-8")  # a failure is reported below, with no context
+    if isinstance(raw, str):
+        text = raw
+    else:
+        with contextlib.suppress(UnicodeDecodeError):
+            text = raw.decode("utf-8")  # a failure is reported below, no context
     if text is None:
         msg = "the text on standard input is not valid UTF-8"
         raise _UsageError(msg)
