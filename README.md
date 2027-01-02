@@ -96,7 +96,7 @@ To type, first check that this field has the focus, then call `device.type_text(
 
 ## Requirements
 
-- Python 3.12 or newer. CI tests Linux and Windows with 3.12 to 3.15, not macOS.
+- Python 3.12 or newer. CI tests Linux and Windows with 3.12 to 3.15, not macOS. It also tries the free-threaded 3.14t and 3.15t, which may fail.
 - `adb` from the Android SDK Platform-Tools, and a device or emulator that adb can see.
 - Installed along with it: [uiprobe](https://github.com/NekoBend/uiprobe), [stateset](https://github.com/NekoBend/stateset), [adbwire](https://github.com/NekoBend/adbwire) and [adbguest](https://github.com/NekoBend/adbguest) ([what each does](docs/installation.md#the-dependencies)).
 

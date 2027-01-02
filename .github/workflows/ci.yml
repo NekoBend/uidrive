@@ -13,8 +13,6 @@ jobs:
     name: check (${{ matrix.os }}, py${{ matrix.python-version }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: ${{ matrix.os == 'windows-latest' && 60 || 20 }}
-    # The free-threaded builds (3.14t, 3.15t) show what fails but fail no run.
-    continue-on-error: ${{ endsWith(matrix.python-version, 't') }}
     strategy:
       fail-fast: false
       matrix:
@@ -33,7 +31,14 @@ jobs:
       - run: uv run --locked ruff check .
       - run: uv run --locked ruff format --check .
       - run: uv run --locked ty check
-      - run: uv run --locked pytest -q
+      - id: tests
+        run: uv run --locked pytest -q
+        # A free-threaded build (3.14t, 3.15t) shows what fails but stops nothing.
+        continue-on-error: ${{ endsWith(matrix.python-version, 't') }}
+        timeout-minutes: ${{ endsWith(matrix.python-version, 't') && 10 || 60 }}
+      - name: Warn when the tests failed on a free-threaded build
+        if: steps.tests.outcome == 'failure'
+        run: echo "::warning title=py${{ matrix.python-version }}::the tests failed on this free-threaded build"
   package:
     name: package (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
