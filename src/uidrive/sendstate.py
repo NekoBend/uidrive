@@ -7,12 +7,10 @@ from typing import TYPE_CHECKING
 from uiprobe.device.readstate import _ReadState
 
 if TYPE_CHECKING:
-    from adbwire.select import _Dispatch
-    from stateset.apps import DEFAULT_LAUNCH_TIMEOUT
     from uidrive.clipboard import PasteResult
     from uidrive.gestures import DEFAULT_PRESS_MS, DEFAULT_SWIPE_MS
     from uidrive.keys import RefusedKeys
-    from uiprobe.errors import LaunchFailedError, UiprobeError
+    from uiprobe.errors import UiprobeError
     from uiprobe.model import Element
 
 
@@ -70,60 +68,3 @@ class _SendState(_ReadState):
         def _type_piece(
             self, piece: str, number: int, pieces: int
         ) -> UiprobeError | None: ...
-        def launch(
-            self,
-            package: str,
-            *,
-            restart: bool = False,
-            timeout: float = DEFAULT_LAUNCH_TIMEOUT,
-            _send_by: float | None = None,
-            _epoch: int | None = None,
-        ) -> None: ...
-        def _launch(
-            self,
-            package: str,
-            limit: float,
-            *,
-            restart: bool,
-            dispatch: _Dispatch | None,
-            activity: str | None = None,
-        ) -> None: ...
-        def _launch_component(
-            self,
-            package: str,
-            activity: str,
-            *,
-            _send_by: float | None = None,
-            _epoch: int | None = None,
-        ) -> None: ...
-        def _start_component(self, package: str) -> str: ...
-        def _start_component_after_stop(self, package: str) -> str: ...
-        def _check_no_failure(self, failed: int) -> None: ...
-        def _launch_steps(
-            self,
-            package: str,
-            limit: float,
-            *,
-            restart: bool,
-            dispatch: _Dispatch | None,
-            activity: str | None = None,
-        ) -> None: ...
-        def _start(
-            self,
-            package: str,
-            activity: str,
-            limit: float,
-            *,
-            force_stopped: bool,
-            dispatch: _Dispatch | None = None,
-        ) -> LaunchFailedError | None: ...
-        def stop_app(
-            self,
-            package: str,
-            *,
-            _send_by: float | None = None,
-            _epoch: int | None = None,
-        ) -> None: ...
-        def _force_stop(
-            self, package: str, dispatch: _Dispatch | None = None
-        ) -> None: ...

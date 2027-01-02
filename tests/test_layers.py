@@ -31,7 +31,6 @@ import pytest
 import stateset
 import uidrive
 import uiprobe
-from stateset.apps import _AppsMixin
 from stateset.clipboard import _ClipboardSetMixin
 from uidrive.clipboard import _ClipboardMixin
 from uidrive.input import _InputMixin
@@ -413,7 +412,7 @@ PASTE_METHODS = frozenset(
 
 
 # What `_SendState` declares for the type checker, so that the send mixins of a
-# device find each other's methods: uidrive's own, and those of stateset.
+# device find each other's methods: uidrive's own, and nothing else.
 DECLARED_BY_UIDRIVE = frozenset(
     {
         "tap",
@@ -428,20 +427,6 @@ DECLARED_BY_UIDRIVE = frozenset(
         "_type_piece",
     }
 )
-DECLARED_BY_STATESET = frozenset(
-    {
-        "launch",
-        "_launch",
-        "_launch_component",
-        "_start_component",
-        "_start_component_after_stop",
-        "_check_no_failure",
-        "_launch_steps",
-        "_start",
-        "stop_app",
-        "_force_stop",
-    }
-)
 
 
 def test_the_send_state_declares_the_send_methods_and_defines_none() -> None:
@@ -452,13 +437,14 @@ def test_the_send_state_declares_the_send_methods_and_defines_none() -> None:
     assert body.name == _SendState.__name__
     declared = [n.name for n in ast.walk(body) if isinstance(n, ast.FunctionDef)]
     assert len(declared) == len(set(declared))
-    assert set(declared) == DECLARED_BY_UIDRIVE | DECLARED_BY_STATESET
+    assert set(declared) == DECLARED_BY_UIDRIVE
     # For the type checker only: the class itself holds none of them.
     assert not set(declared) & set(vars(_SendState))
     for name in DECLARED_BY_UIDRIVE:
         assert any(name in vars(cls) for cls in (_InputMixin, _ClipboardMixin)), name
-    for name in DECLARED_BY_STATESET:
-        assert name in vars(_AppsMixin), name
+    # A method that uidrive does not have must not look as if it were there.
+    for name in declared:
+        assert hasattr(uidrive.Device, name), name
 
 
 def own_methods(cls: type) -> set[str]:

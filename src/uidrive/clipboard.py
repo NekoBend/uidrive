@@ -198,7 +198,6 @@ class _PasteState(_ClipState):
     epoch: int = 0  # the pin epoch when the text was sent to the helper
     dump_start: float = 0.0  # when the latest dump was asked for
     guard_text: str = ""  # the field's text in the first check
-    baseline_changed: bool = False  # the field's text changed before the key
     package: str = ""  # the app the paste is for, once it is known
     package_from: str = "given"  # or "foreground": read as the app in front
 
@@ -520,8 +519,8 @@ class _ClipboardMixin(_SendState, _ClipboardSetMixin):
             DeviceOfflineError, DeviceUnauthorizedError: With a fixed message
                 from a closed list, never what the device or adb said, and no
                 cause or context.
-            PasteInterrupted: (a `KeyboardInterrupt`) once the command that starts
-                the helper was begun.
+            PasteInterrupted: (a `KeyboardInterrupt`) from the moment the command
+                that starts the helper is tried, also when it never went out.
 
         ``details["clip_cleared"]`` is True only when the helper said it
         cleared the clipboard; ``details["clip_may_hold_text"]`` is True in
@@ -704,9 +703,6 @@ class _ClipboardMixin(_SendState, _ClipboardSetMixin):
         # write of the key but the pin's own dispatch check.
         self._prove_boot(state)
         fresh = self._recheck(package, before, state)
-        # Kept as a second guard: `_recheck` already refuses a field whose text
-        # changed since the first check, so this is False whenever it is read.
-        state.baseline_changed = fresh.element.text != before.element.text
         self._press_paste(state)
         self._clear_clip(stream, state)
         return fresh
@@ -854,7 +850,7 @@ class _ClipboardMixin(_SendState, _ClipboardSetMixin):
     def _interrupted_report(
         self, interrupt: KeyboardInterrupt, state: _PasteState
     ) -> PasteInterrupted:
-        """Ctrl+C after something was sent: say what the clean-up left."""
+        """Ctrl+C once the helper's start was tried: say what the clean-up left."""
         details = _details(step=state.step)
         notes = self._left_behind(state, details)
         message = "; ".join(["interrupted", *notes])
@@ -910,9 +906,6 @@ class _ClipboardMixin(_SendState, _ClipboardSetMixin):
         afters = (shown_now, "") if hint_now and shown_now == hint_now else (shown_now,)
         outcome = _judge_paste(sent, fresh.texts, afters)
         after = len(now.element.text)
-        if outcome.kind != "ok" and state.baseline_changed:
-            # the field changed by itself (autofill) between the two dumps
-            raise self._not_verified("baseline_changed", numbers, after)
         if outcome.kind == "ok":
             return
         if outcome.kind == "cut":
