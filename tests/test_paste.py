@@ -8,6 +8,7 @@ removal of the jar, and nothing else beyond what a dump and a key need.
 
 from __future__ import annotations
 
+import codecs
 import io
 import json
 import re
@@ -24,7 +25,8 @@ from tests.clip_device import COMMAND, ClipAndroid, record_sends
 from tests.fake_device import El, FakeAndroid, Screen
 from tests.pin_requests import violations
 from uidrive import Device, cli
-from uiprobe._clishared import EXIT_CODES, _error_object
+from uidrive.cli import commands
+from uiprobe._clishared import EXIT_CODES, _error_object, _UsageError
 from uiprobe.errors import DeviceNotFoundError, UiprobeError
 
 SERIAL = "emulator-5554"
@@ -1472,6 +1474,76 @@ def test_bad_standard_input_is_a_usage_error_before_any_contact(
     assert fake_adb.requests == []
 
 
+@pytest.mark.parametrize("ending", ["", "\n", "\r\n"])
+def test_text_from_a_standard_input_without_bytes_is_pasted(
+    android, fake_adb, capsys, monkeypatch, ending
+):
+    # A Python program that runs the command itself can have put it there.
+    monkeypatch.setattr(sys, "stdin", io.StringIO(JAPANESE + ending, newline=""))
+    code, out, _ = run_cli(capsys, fake_adb, *STDIN_ARGV)
+    assert code == 0
+    assert out == "typed 6 characters via clipboard (checked)\n"
+    assert shown(android) == JAPANESE
+
+
+@pytest.mark.parametrize(
+    ("text", "wanted"),
+    [
+        ("", "empty"),
+        ("\n", "empty"),
+        ("a\n\n", "U+000A"),
+        ("\ud800", "U+D800"),
+        ("\u3042" * 1001, "at most 1000"),
+        ("a" * 5000, "more than 1000"),
+    ],
+)
+@pytest.mark.usefixtures("android")
+def test_bad_text_from_a_standard_input_without_bytes_is_a_usage_error(
+    fake_adb, capsys, monkeypatch, text, wanted
+):
+    monkeypatch.setattr(sys, "stdin", io.StringIO(text, newline=""))
+    code, out, _ = run_cli(capsys, fake_adb, "--json", *STDIN_ARGV)
+    assert code == 2
+    assert wanted in error_of(out)["message"]
+    assert fake_adb.requests == []
+
+
+@pytest.mark.usefixtures("android")
+def test_a_standard_input_that_fails_to_decode_does_not_show_its_text(
+    fake_adb, capsys, monkeypatch
+):
+    # A reader without `buffer` decodes while it is read; its error holds the text.
+    reader = codecs.getreader("utf-8")(io.BytesIO(b"secret\xff"))
+    monkeypatch.setattr(sys, "stdin", reader)
+    with pytest.raises(_UsageError) as caught:
+        commands._stdin_text()
+    assert caught.value.__cause__ is None
+    assert caught.value.__context__ is None
+
+    reader = codecs.getreader("utf-8")(io.BytesIO(b"secret\xff"))
+    monkeypatch.setattr(sys, "stdin", reader)
+    code, out, err = run_cli(capsys, fake_adb, "--json", *STDIN_ARGV)
+    assert code == 2
+    message = "the text on standard input is not valid UTF-8"
+    assert error_of(out)["message"] == message
+    assert "secret" not in out + err
+    assert fake_adb.requests == []
+
+
+@pytest.mark.parametrize("has_bytes", [True, False])
+def test_the_longest_text_from_standard_input_is_taken(
+    android, fake_adb, capsys, monkeypatch, has_bytes
+):
+    text = "\U0001f600" * 1000
+    if has_bytes:
+        stdin_text(monkeypatch, text.encode() + b"\r\n")
+    else:
+        monkeypatch.setattr(sys, "stdin", io.StringIO(text + "\r\n", newline=""))
+    code, _out, _ = run_cli(capsys, fake_adb, *STDIN_ARGV)
+    assert code == 0
+    assert shown(android) == text
+
+
 @pytest.mark.usefixtures("android")
 def test_text_from_standard_input_is_in_no_argument(fake_adb, capsys, monkeypatch):
     stdin_text(monkeypatch, JAPANESE.encode())
@@ -2793,7 +2865,6 @@ def test_an_unreadable_boot_id_stops_the_step(fake_adb, capsys):
 
 def test_invalid_utf8_on_stdin_is_a_usage_error_without_context(monkeypatch):
     from uidrive.cli.commands import _stdin_text
-    from uiprobe._clishared import _UsageError
 
     stdin_text(monkeypatch, b"ab\xff\xfecd")
     with pytest.raises(_UsageError) as caught:
@@ -3414,3 +3485,13 @@ def test_the_help_says_plainly_that_the_clipboard_is_lost(capsys):
     assert "--package PACKAGE" in help_text
     assert "--text-stdin" in help_text
     assert "process list and shell history" in help_text
+
+
+def test_the_help_names_the_characters_that_a_paste_refuses(capsys):
+    assert cli.run(["type", "--help"]) == 0
+    help_text = " ".join(capsys.readouterr().out.split())
+    assert "any text" not in help_text
+    assert (
+        "control characters (a newline and a tab too), line and paragraph"
+        " separators, text direction controls and broken surrogates"
+    ) in help_text
