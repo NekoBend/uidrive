@@ -1151,10 +1151,22 @@ def test_value_text_names_the_type_of_a_container_it_cannot_print():
 
 @pytest.mark.parametrize("kind", [list, dict])
 def test_value_text_survives_deep_nesting(kind):
+    # How deep Python prints before it gives up differs by version and system;
+    # either way the text is short.
     value: object = kind()
-    for _ in range(100_000):
+    for _ in range(5_000):
         value = [value] if kind is list else {"k": value}
-    assert _value_text(value) == f"a value of type {kind.__name__}"
+    opening = "[" if kind is list else "{'k': "
+    printed = _capped(opening * 1_000)
+    assert _value_text(value) in {printed, f"a value of type {kind.__name__}"}
+
+
+def test_value_text_names_the_type_when_printing_goes_too_deep():
+    class TooDeep(list):
+        def __repr__(self) -> str:
+            raise RecursionError
+
+    assert _value_text(TooDeep()) == "a value of type TooDeep"
 
 
 # -- _shown and _capped -----------------------------------------
