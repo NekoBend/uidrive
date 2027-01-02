@@ -69,7 +69,6 @@ IMPORTED = {
 }
 # The names imported for type checking only, and nowhere at run time.
 TYPE_CHECKING_ONLY = {
-    "stateset.apps": "DEFAULT_LAUNCH_TIMEOUT",
     "uiprobe.device.focus": "FocusedWindow",
 }
 
